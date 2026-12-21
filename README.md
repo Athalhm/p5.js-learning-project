@@ -1,0 +1,100 @@
+# p5.js Creative Coding
+
+Three creative coding pieces built with [p5.js](https://p5js.org/) and shown in one dashboard with three panels:
+
+| Piece | What it does |
+|---|---|
+| **Analog CRT** | A spinning 3D object drawn as green phosphor lines, shown through a tube TV (CRT) shader |
+| **ASCII Art** | Turns a photo into text characters |
+| **Receipt Barcode** | A live webcam filter that draws the image as thermal receipt-style barcode lines |
+
+Plain HTML, CSS and JavaScript. No build step and no dependencies beyond p5.js, which is included in `libraries/`.
+
+## Running it
+
+The page has to be served from a local web server. Opening `index.html` straight from disk (`file://`) will not work, because browsers block both the webcam and image loading there.
+
+Use any of these from the project folder:
+
+- **VS Code:** right-click `index.html` and choose **Open with Live Server** (Live Server extension).
+- **Node.js:** `npx serve .`
+- **Python:** `python -m http.server`
+
+Then open the address it prints, for example `http://localhost:3000`.
+
+## Using the dashboard
+
+- Hover over a panel to widen it, click it to open it full screen.
+- Each opened panel has a control card in the bottom left.
+- Go back with the round arrow button on the side of the screen or the **Esc** key.
+- Panels you are not looking at pause, so only one sketch runs at full speed at a time.
+
+## The pieces
+
+### Analog CRT (`sketches/crt.js`)
+
+A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. VCR-style text (PLAY, channel, timecode, REC) is drawn on top. The whole frame then goes through a GLSL filter shader (`createFilterShader`) that adds:
+
+- screen curvature (barrel distortion)
+- scanlines and an RGB phosphor mask
+- color aberration
+- noise, line jitter and the occasional glitch band
+- glow, flicker, a rolling bright bar and a vignette
+
+| Control | Effect |
+|---|---|
+| Screen curve, Scanlines, Noise & glitch, Color aberration | Strength of each effect |
+| Torus Knot / Globe / Cube, or keys **1–3** | Switch shape |
+| Mouse drag | Rotate the object |
+| Save PNG, or **S** | Save the current frame |
+
+### ASCII Art (`sketches/ascii.js`)
+
+1. The photo is shrunk to a columns × rows grid, so each pixel becomes one character.
+2. Each pixel's brightness is computed (`0.299R + 0.587G + 0.114B`) and adjusted by contrast and brightness.
+3. Brightness picks a character: dark areas become spaces, bright areas become dense characters like `#@`.
+4. The rows are typed out one by one in a monospace font.
+
+| Control | Effect |
+|---|---|
+| Columns, Contrast, Brightness | Detail level and tone |
+| Standard / Detailed / Blocks | Character set (`.:-=+*#%@`, 70 characters, or `░▒▓█`) |
+| Mono / Color | White text, or each character in the color of its pixel |
+| Normal / Invert | Swap dark and bright |
+| Change photo | Load your own image |
+| Save PNG (or **S**), Save TXT | Save the result as an image or as plain text |
+
+The default photo is `assets/photo.jpg`.
+
+### Receipt Barcode (`sketches/receipt.js`)
+
+A realtime webcam version of the [receipt image processing sketch by vjthlk](https://editor.p5js.org/vjthlk/sketches/fWbxwrifY), itself inspired by @samdape. The image is split into a grid of cells twice as tall as they are wide. Each cell's brightness picks a Unicode block character from `█` (darkest) to `▏`, or a space (lightest). The characters are drawn large enough to overlap, so they join into vertical barcode lines on a grey `#B9BFC8` background.
+
+The camera only turns on while the panel is open. The dashboard preview and the **Photo** source use `assets/receipt.jpg`. If camera access is denied, the filter falls back to that photo.
+
+| Control | Effect |
+|---|---|
+| Brightness, Resolution, Spacing | Same three sliders as the original sketch |
+| Camera / Photo | Image source |
+| Mirror / Normal, or **M** | Flip the camera image like a mirror |
+| Save PNG, or **S** | Save the current frame |
+
+Two differences from the original code:
+
+- The block index is clamped. In the original, brightness above 1 gave an index outside the array and drew `undefined`.
+- Characters are drawn with the canvas's native `fillText` instead of `text()`. The result looks the same, but it is about 8× faster, which keeps the webcam smooth.
+
+## Project structure
+
+```
+index.html          dashboard markup (3 panels + back buttons)
+style.css           layout, panel animations, control card
+js/dashboard.js     panel focus/back logic and the shared control UI helpers
+sketches/crt.js     Analog CRT
+sketches/ascii.js   ASCII Art
+sketches/receipt.js Receipt Barcode filter
+assets/             photos and the site icon
+libraries/          p5.js
+```
+
+Each sketch runs in p5's instance mode (`new p5(sketch, element)`), so all three canvases can live on one page. Each sketch registers itself in `window.SKETCHES[id]` with a `setMode(mode)` function. The dashboard calls it with `overview`, `focused` or `hidden`, and the sketch uses it to resize its content, start or stop the camera, and pause when hidden.
