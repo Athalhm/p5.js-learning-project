@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>p5.js Creative Coding</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="libraries/p5.min.js"></script>
+  </head>
+
+  <body>
+    <main id="app">
+      <!-- ===== Panel 1: Analog CRT Object ===== -->
+      <section class="panel theme-crt" data-id="crt" data-label="Analog CRT" data-state="overview">
+        <div class="stage" id="stage-crt"></div>
+
+        <!-- Overview: the whole panel is clickable -->
+        <button class="panel-hit" type="button">
+          <h2>Analog CRT</h2>
+          <p>3D object spinning on a tube TV</p>
+          <span class="hint">Click to explore →</span>
+        </button>
+
+        <!-- Opened: title in the top left + controls -->
+        <header class="panel-head">
+          <p>p5.js Creative Coding</p>
+          <h1>Analog CRT</h1>
+        </header>
+        <div class="controls" id="controls-crt"></div>
+      </section>
+
+      <!-- ===== Panel 2: ASCII Art ===== -->
+      <section class="panel theme-ascii" data-id="ascii" data-label="ASCII Art" data-state="overview">
+        <div class="stage" id="stage-ascii"></div>
+        <button class="panel-hit" type="button">
+          <h2>ASCII Art</h2>
+          <p>Photo turned into text characters</p>
+          <span class="hint">Click to explore →</span>
+        </button>
+        <header class="panel-head">
+          <p>p5.js Creative Coding</p>
+          <h1>ASCII Art</h1>
+        </header>
+        <div class="controls" id="controls-ascii"></div>
+      </section>
+
+      <!-- ===== Panel 3: Receipt Barcode Filter ===== -->
+      <section class="panel theme-receipt" data-id="receipt" data-label="Receipt Barcode" data-state="overview">
+        <div class="stage" id="stage-receipt"></div>
+        <button class="panel-hit" type="button">
+          <h2>Receipt Barcode</h2>
+          <p>Thermal receipt-style camera filter</p>
+          <span class="hint">Click to explore →</span>
+        </button>
+        <header class="panel-head">
+          <p>p5.js Creative Coding</p>
+          <h1>Receipt Barcode</h1>
+        </header>
+        <div class="controls" id="controls-receipt"></div>
+      </section>
+    </main>
+
+    <!-- Back buttons: shown on the side where the other panels are "hiding" -->
+    <button class="back back-left" type="button" hidden>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      <span class="back-text"></span>
+    </button>
+    <button class="back back-right" type="button" hidden>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+      <span class="back-text"></span>
+    </button>
+
+    <script src="js/dashboard.js"></script>
+  </body>
+</html>
