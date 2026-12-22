@@ -14,10 +14,24 @@ window.RECEIPT = window.RECEIPT || {};
   const MOVE_FRACTION = 0.4; // part of each step spent moving
   const DROP_MS = 450; // "Take another": how long the old receipt takes to fall away
 
+  // Mobile: fewer, bigger jumps, and the paper stays hanging from the printer slot
+  // (on a narrow screen a centred barcode would leave the receipt floating)
+  const MOBILE_PRINT_STEPS = 4;
+  const MOBILE_TOP = 6; // receipt top, just under the slot
+  const MOBILE_BOTTOM_ROOM = 100; // space for the buttons
+
   /** On-screen scale so the whole receipt fits with the barcode in the center. */
   function receiptScale(p, receipt) {
     const above = receipt.barcodeCenterY;
     const below = receipt.height - receipt.barcodeCenterY;
+    // Mobile: the whole receipt fits between the slot and the buttons, and the screen width
+    if (window.DASHBOARD.isMobile()) {
+      return Math.min(
+        1.3,
+        (p.width - 32) / receipt.width,
+        (p.height - MOBILE_TOP - MOBILE_BOTTOM_ROOM) / receipt.height,
+      );
+    }
     // keep room at the bottom for the "Take photo" button
     return Math.min(1.3, (p.height / 2 - 30) / above, (p.height / 2 - 100) / below);
   }
@@ -36,7 +50,10 @@ window.RECEIPT = window.RECEIPT || {};
     const rw = receipt.width * s;
     const rh = receipt.height * s;
     const x = (p.width - rw) / 2;
-    const endY = p.height / 2 - receipt.barcodeCenterY * s; // barcode exactly in the center
+    const mobile = window.DASHBOARD.isMobile();
+    const steps = mobile ? MOBILE_PRINT_STEPS : PRINT_STEPS;
+    // desktop: barcode exactly in the center; mobile: top of the paper still in the slot
+    const endY = mobile ? MOBILE_TOP : p.height / 2 - receipt.barcodeCenterY * s;
     const startY = -rh - 10; // fully hidden above the screen
 
     let y = endY;
@@ -45,7 +62,7 @@ window.RECEIPT = window.RECEIPT || {};
     let finished = false;
 
     if (phase === "printing") {
-      if (t >= PRINT_STEPS * STEP_MS) {
+      if (t >= steps * STEP_MS) {
         finished = true;
       } else {
         // Step-wise feed: move quickly (ease-out), then pause until the next step
@@ -53,7 +70,7 @@ window.RECEIPT = window.RECEIPT || {};
         const local = (t % STEP_MS) / STEP_MS;
         const move = Math.min(1, local / MOVE_FRACTION);
         const eased = 1 - Math.pow(1 - move, 3);
-        y = p.lerp(startY, endY, (step + eased) / PRINT_STEPS);
+        y = p.lerp(startY, endY, (step + eased) / steps);
         if (move < 1) y += p.random(-0.8, 0.8); // printer vibration while feeding
       }
     } else if (phase === "dropping") {

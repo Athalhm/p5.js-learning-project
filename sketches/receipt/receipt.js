@@ -86,6 +86,7 @@
     let mirrorChoice;
     let infoEl;
     let captureBtn;
+    let flip; // round front/back camera button (mobile)
     let infoDirty = true; // refresh the info line on the next live frame
 
     p.preload = () => {
@@ -145,19 +146,22 @@
       let areaW;
       let areaH;
 
+      const mobile = window.DASHBOARD.isMobile();
       if (focused) {
         // FIT: the whole image is visible. Leave ±400px on the left and right
         // so it doesn't cover the title & control card.
-        const boxW = Math.max(p.width * 0.5, p.width - 800);
-        const boxH = p.height * 0.92;
+        // Mobile: full width, with room for the title on top and the buttons below.
+        const boxW = mobile ? p.width * 0.94 : Math.max(p.width * 0.5, p.width - 800);
+        const boxH = mobile ? Math.max(p.height * 0.4, p.height - 240) : p.height * 0.92;
         const scale = Math.min(boxW / srcW, boxH / srcH);
         areaW = srcW * scale;
         areaH = srcH * scale;
       } else {
         // COVER: the small panel (±1/3 of the screen, a bit wider for the hover effect)
         // is filled completely, cropping the middle of the photo.
-        areaW = p.width * 0.4;
-        areaH = p.height;
+        // Mobile: the panels are stacked, so it is a full-width band instead.
+        areaW = mobile ? p.width : p.width * 0.4;
+        areaH = mobile ? p.height * 0.4 : p.height;
         const panelAspect = areaW / areaH;
         if (srcW / srcH > panelAspect) {
           sw = srcH * panelAspect;
@@ -269,6 +273,9 @@
     }
 
     function updateCaptureButton() {
+      if (flip) flip.setVisible(settings.useCamera && phase === "live");
+      // mobile: the title fades out while a receipt hangs from the printer
+      document.querySelector('.panel[data-id="receipt"]').classList.toggle("receipt-out", phase !== "live");
       if (!captureBtn) return;
       const label = captureBtn.querySelector("span");
       if (phase !== "live") label.textContent = "Take another";
@@ -327,6 +334,12 @@
         settings.mirror = i === 0;
         p.redraw();
       });
+      // Front camera = mirrored (selfie), back camera = normal; still adjustable above
+      Camera.onFacingChange((f) => {
+        settings.mirror = f === "user";
+        mirrorChoice.setActive(settings.mirror ? 0 : 1);
+        p.redraw();
+      });
 
       UI.photoButton(
         box,
@@ -350,6 +363,7 @@
       infoEl = UI.info(box, "<b>S</b> take photo · <b>M</b> mirror");
 
       // Big bottom-center button: "Take photo" / "Take another"
+      flip = UI.cameraFlipButton(ID);
       captureBtn = document.getElementById("capture-receipt");
       captureBtn.addEventListener("click", () => {
         if (phase === "live") capture();

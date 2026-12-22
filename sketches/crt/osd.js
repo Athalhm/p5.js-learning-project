@@ -14,8 +14,13 @@ window.CRT = window.CRT || {};
     const { t, channel, message } = info;
     const w = osd.width;
     const h = osd.height;
-    const size = Math.max(16, h * 0.035);
+    // Mobile (narrow, stacked layout): smaller text, kept clear of the title on
+    // top and of the buttons at the bottom
+    const mobile = window.DASHBOARD.isMobile();
+    const size = mobile ? Math.max(13, Math.min(h * 0.035, w * 0.04)) : Math.max(16, h * 0.035);
     const margin = size * 1.6;
+    const top = mobile ? 100 : margin;
+    const bottom = mobile ? h - 90 : h - margin;
 
     osd.clear();
     osd.textFont("monospace");
@@ -26,13 +31,13 @@ window.CRT = window.CRT || {};
     // All OSD text sits on the right, because the left holds the title & control card
     const right = w - margin * 2.2;
     osd.textAlign(p.RIGHT, p.TOP);
-    osd.text("▶ PLAY", right, margin);
-    osd.text(channel, right, margin + size * 1.4);
+    osd.text("▶ PLAY", right, top);
+    osd.text(channel, right, top + size * 1.4);
 
     // Status message (camera starting / not available), top center
     if (message) {
       osd.textAlign(p.CENTER, p.TOP);
-      osd.text(message, w / 2, margin);
+      osd.text(message, w / 2, mobile ? top + size * 3.2 : margin);
       osd.textAlign(p.RIGHT, p.TOP);
     }
 
@@ -41,12 +46,12 @@ window.CRT = window.CRT || {};
       .map((n) => String(n).padStart(2, "0"))
       .join(":");
     osd.textAlign(p.RIGHT, p.BOTTOM);
-    osd.text("SP  " + tc, right, h - margin);
+    osd.text("SP  " + tc, right, bottom);
 
     // Blinking REC
     if (Math.floor(t * 2) % 2 === 0) {
       osd.fill(255, 90, 90);
-      osd.text("● REC", right, h - margin - size * 1.4);
+      osd.text("● REC", right, bottom - size * 1.4);
     }
   }
 

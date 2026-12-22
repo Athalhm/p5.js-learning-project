@@ -83,6 +83,7 @@
     let sourceChoice;
     let infoEl;
     let captureBtn;
+    let flip; // round front/back camera button (mobile)
     let infoDirty = true; // refresh the live info line on the next frame
 
     p.preload = () => {
@@ -140,7 +141,7 @@
         return { src: frozen, sx: 0, sy: 0, sw: frozen.width, sh: frozen.height, mirror: false, kind: "Camera" };
       }
       if (liveCamera() && cam.ready()) {
-        return { src: cam.video, ...cameraCrop(), mirror: true, kind: "Camera" };
+        return { src: cam.video, ...cameraCrop(), mirror: Camera.mirrored(), kind: "Camera" };
       }
       return { src: photo.canvas, sx: 0, sy: 0, sw: photo.width, sh: photo.height, mirror: false, kind: "Photo" };
     }
@@ -250,13 +251,13 @@
 
       if (settings.useCamera) {
         if (!cam.ready()) return;
-        // Freeze the cropped, mirrored camera frame
+        // Freeze the cropped camera frame (mirrored for the front camera)
         const c = cameraCrop();
         frozen = document.createElement("canvas");
         frozen.width = Math.round(c.sw);
         frozen.height = Math.round(c.sh);
         const fctx = frozen.getContext("2d");
-        fctx.setTransform(-1, 0, 0, 1, frozen.width, 0);
+        if (Camera.mirrored()) fctx.setTransform(-1, 0, 0, 1, frozen.width, 0);
         fctx.drawImage(cam.video, c.sx, c.sy, c.sw, c.sh, 0, 0, frozen.width, frozen.height);
       }
 
@@ -294,6 +295,7 @@
     }
 
     function updateCaptureButton() {
+      if (flip) flip.setVisible(settings.useCamera && phase === "live");
       if (!captureBtn) return;
       const label = captureBtn.querySelector("span");
       if (phase === "shown") label.textContent = "Take another";
@@ -365,6 +367,7 @@
       infoEl = UI.info(box, "<b>S</b> take photo");
 
       // Big bottom-center button: "Take photo" / "Save photo" / "Take another"
+      flip = UI.cameraFlipButton(ID);
       captureBtn = document.getElementById("capture-ascii");
       captureBtn.addEventListener("click", () => {
         if (phase === "shown") takeAnother();

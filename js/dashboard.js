@@ -16,10 +16,17 @@ const backRight = document.querySelector(".back-right");
 
 let focusedId = null;
 
+// Phone-sized screens: panels stack vertically and the controls become a bottom sheet
+const mobileQuery = window.matchMedia("(max-width: 768px)");
+
 // Sketches can read which panel is open (e.g. for keyboard shortcuts)
+// and whether the mobile layout is active
 window.DASHBOARD = {
   get focused() {
     return focusedId;
+  },
+  isMobile() {
+    return mobileQuery.matches;
   },
 };
 
@@ -30,6 +37,7 @@ function panelMode(id) {
 
 function setFocus(id) {
   focusedId = id;
+  closeSheets();
   app.classList.toggle("is-focused", Boolean(id));
 
   for (const panel of panels) {
@@ -58,11 +66,53 @@ function updateBackButtons() {
 
   backLeft.hidden = left.length === 0;
   backRight.hidden = right.length === 0;
+  // Mobile: one back button in the top right is enough (both go to the overview)
+  if (mobileQuery.matches && !backLeft.hidden) backRight.hidden = true;
   backLeft.querySelector(".back-text").textContent = left.join(" · ");
   backRight.querySelector(".back-text").textContent = right.join(" · ");
   backLeft.setAttribute("aria-label", `Back to all pieces (${left.join(", ")})`);
   backRight.setAttribute("aria-label", `Back to all pieces (${right.join(", ")})`);
 }
+
+/* ================= Mobile: Settings bottom sheet ================= */
+const SETTINGS_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />' +
+  '<circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>';
+
+function closeSheets() {
+  for (const panel of panels) setSheet(panel, false);
+}
+
+function setSheet(panel, open) {
+  const box = panel.querySelector(".controls");
+  const toggle = panel.querySelector(".sheet-toggle");
+  if (!box || !toggle) return;
+  box.classList.toggle("sheet-open", open);
+  // the Settings button moves up to sit just above the open sheet
+  if (open) panel.style.setProperty("--sheet-h", box.offsetHeight + "px");
+  panel.classList.toggle("has-sheet-open", open);
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.querySelector("span").textContent = open ? "Close" : "Settings";
+  toggle.setAttribute("aria-label", open ? "Close settings" : "Settings");
+}
+
+for (const panel of panels) {
+  if (!panel.querySelector(".controls")) continue;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "sheet-toggle";
+  toggle.innerHTML = SETTINGS_ICON + "<span>Settings</span>";
+  toggle.addEventListener("click", () => {
+    setSheet(panel, !panel.classList.contains("has-sheet-open"));
+  });
+  panel.appendChild(toggle);
+}
+
+// Switching between desktop and mobile layout (e.g. rotating a tablet)
+mobileQuery.addEventListener("change", () => {
+  closeSheets();
+  updateBackButtons();
+});
 
 for (const panel of panels) {
   panel.querySelector(".panel-hit").addEventListener("click", () => setFocus(panel.dataset.id));

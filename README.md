@@ -8,6 +8,8 @@ Three creative coding pieces built with [p5.js](https://p5js.org/) and shown in 
 | **ASCII Art**       | Turns any image into text characters                                              |
 | **Receipt Barcode** | Draws any image as thermal receipt-style barcode lines                            |
 
+**Live demo:** https://p5js-learning-project.vercel.app/
+
 Plain HTML, CSS and JavaScript. No build step and no dependencies beyond p5.js, which is included in `libraries/`.
 
 ## Running it
@@ -28,6 +30,16 @@ Then open the address it prints, for example `http://localhost:3000`.
 - Each opened panel has a control card in the bottom left.
 - Go back with the round arrow button on the side of the screen or the **Esc** key.
 - Panels you are not looking at pause, so only one sketch runs at full speed at a time.
+
+### On a phone
+
+- On narrow screens (up to 768 px wide) the three panels are stacked top to bottom. Tap one to open it.
+- The controls are hidden in a bottom sheet: tap the round settings button in the bottom left to open or close it.
+- The back button sits in the top right.
+- While the camera is on, a round flip button to the right of **Take photo** switches between the front and back camera. The choice is shared by all three panels; the front camera is mirrored like a selfie, the back camera is not.
+- The receipt prints in 4 steps and keeps hanging from the printer at the top of the screen.
+- The camera only works over **HTTPS** (or `localhost`). Opening the page on a phone through a local network address such as `http://192.168.x.x:3000` falls back to the photo. Open the live demo (HTTPS) on the phone instead: https://p5js-learning-project.vercel.app/
+- Saved PNGs go to the phone's downloads. On iPhone, Safari may show a download or preview prompt first.
 
 ## The pieces
 

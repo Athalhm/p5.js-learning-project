@@ -73,6 +73,7 @@
     let shapeChoice;
     let sourceChoice;
     let captureBtn;
+    let flip; // round front/back camera button (mobile)
 
     p.preload = () => {
       photo = p.loadImage("assets/photo.jpg");
@@ -119,6 +120,7 @@
       } else {
         cam.stop();
       }
+      updateCaptureButton();
     }
 
     // What is on screen: the overview always shows the object with the plain CRT look
@@ -176,6 +178,7 @@
       UI.info(box, "Drag to rotate · keys <b>1–3</b> shape · <b>S</b> take photo");
 
       // Big bottom-center button: "Take photo" / "Take another"
+      flip = UI.cameraFlipButton(ID);
       captureBtn = document.getElementById("capture-crt");
       captureBtn.addEventListener("click", () => {
         if (phase === "live") capture();
@@ -210,6 +213,7 @@
     }
 
     function updateCaptureButton() {
+      if (flip) flip.setVisible(settings.source === 1 && phase === "live");
       if (!captureBtn) return;
       captureBtn.querySelector("span").textContent = phase === "shown" ? "Take another" : "Take photo";
       captureBtn.disabled = phase === "capturing" || phase === "resuming";
@@ -294,7 +298,9 @@
       const h = p.height;
 
       // In overview the panel is only ~1/3 of the screen, so the object is smaller
-      const target = mode === "focused" ? Math.min(w, h) * 0.26 : Math.min(w / 3, h) * 0.34;
+      // (mobile: panels are stacked, so the visible part is a full-width band)
+      const band = window.DASHBOARD.isMobile() ? Math.min(w, h / 3) : Math.min(w / 3, h);
+      const target = mode === "focused" ? Math.min(w, h) * 0.26 : band * 0.34;
       scale = p.lerp(scale, target, 0.08);
 
       // Rotation: after a drag the speed slowly returns to normal
@@ -327,7 +333,8 @@
       ctx.save();
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, gw, gh);
-      if (useVideo) ctx.setTransform(-1, 0, 0, 1, gw, 0); // mirror like a selfie
+      // mirror like a selfie (front camera only; the back camera shows the world as it is)
+      if (useVideo && Camera.mirrored()) ctx.setTransform(-1, 0, 0, 1, gw, 0);
       ctx.drawImage(src, (gw - dw) / 2, (gh - dh) / 2, dw, dh);
       ctx.restore();
 
