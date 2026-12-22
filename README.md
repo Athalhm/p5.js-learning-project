@@ -2,11 +2,11 @@
 
 Three creative coding pieces built with [p5.js](https://p5js.org/) and shown in one dashboard with three panels:
 
-| Piece | What it does |
-|---|---|
-| **Analog CRT** | A spinning 3D object, the webcam or a photo, shown through a tube TV (CRT) shader |
-| **ASCII Art** | Turns any image into text characters |
-| **Receipt Barcode** | Draws any image as thermal receipt-style barcode lines |
+| Piece               | What it does                                                                      |
+| ------------------- | --------------------------------------------------------------------------------- |
+| **Analog CRT**      | A spinning 3D object, the webcam or a photo, shown through a tube TV (CRT) shader |
+| **ASCII Art**       | Turns any image into text characters                                              |
+| **Receipt Barcode** | Draws any image as thermal receipt-style barcode lines                            |
 
 Plain HTML, CSS and JavaScript. No build step and no dependencies beyond p5.js, which is included in `libraries/`.
 
@@ -31,7 +31,7 @@ Then open the address it prints, for example `http://localhost:3000`.
 
 ## The pieces
 
-### Analog CRT (`sketches/crt.js`)
+### Analog CRT (`sketches/crt/`)
 
 A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. VCR-style text (PLAY, channel, timecode, REC) is drawn on top. The whole frame then goes through a GLSL filter shader (`createFilterShader`) that adds:
 
@@ -41,17 +41,17 @@ A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. V
 - noise, line jitter and the occasional glitch band
 - glow, flicker, a rolling bright bar and a vignette
 
-| Control | Effect |
-|---|---|
-| Screen curve, Scanlines, Noise & glitch, Color aberration | Strength of each effect |
-| Grid size | Size of the Phosphor grid cells |
-| Torus Knot / Globe / Cube, or keys **1–3** | Switch shape (and go back to Object) |
-| Object / Camera / Photo | What is on the screen |
-| CRT / Phosphor | Filter |
-| Change photo | Load your own image (switches to Photo) |
-| Mouse drag | Rotate the object |
-| **Take photo** (bottom center), or **S** | Capture and save as PNG |
-| **Take another** | Go back to the live screen |
+| Control                                                   | Effect                                  |
+| --------------------------------------------------------- | --------------------------------------- |
+| Screen curve, Scanlines, Noise & glitch, Color aberration | Strength of each effect                 |
+| Grid size                                                 | Size of the Phosphor grid cells         |
+| Torus Knot / Globe / Cube, or keys **1–3**                | Switch shape (and go back to Object)    |
+| Object / Camera / Photo                                   | What is on the screen                   |
+| CRT / Phosphor                                            | Filter                                  |
+| Change photo                                              | Load your own image (switches to Photo) |
+| Mouse drag                                                | Rotate the object                       |
+| **Take photo** (bottom center), or **S**                  | Capture and save as PNG                 |
+| **Take another**                                          | Go back to the live screen              |
 
 **Sources.** **Camera** shows the webcam full screen, mirrored like a selfie, and only runs while the panel is open. **Photo** shows `assets/photo.jpg` or your own image. If camera access is denied, the panel falls back to the photo. The dashboard preview always shows the spinning object.
 
@@ -59,46 +59,46 @@ A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. V
 
 **Take photo.** The finished frame freezes and plays a quick TV snap (about 0.45 s): the picture collapses into a bright line, like an old TV switching off, and springs open again. When it ends, the frame is saved as `analog-crt.png`. It stays on screen, and **S** saves it again. **Take another** returns to the live screen after a short burst of static.
 
-### ASCII Art (`sketches/ascii.js`)
+### ASCII Art (`sketches/ascii/`)
 
 1. The photo is shrunk to a columns × rows grid, so each pixel becomes one character.
 2. Each pixel's brightness is computed (`0.299R + 0.587G + 0.114B`) and adjusted by contrast and brightness.
 3. Brightness picks a character: dark areas become spaces, bright areas become dense characters like `#@`.
 4. The rows are typed out one by one in a monospace font.
 
-| Control | Effect |
-|---|---|
-| Columns, Contrast, Brightness | Detail level and tone |
-| Standard / Detailed / Blocks | Character set (`.:-=+*#%@`, 70 characters, or `░▒▓█`) |
-| Mono / Color | White text, or each character in the color of its pixel |
-| Normal / Invert | Swap dark and bright |
-| Camera / Photo | Live webcam, or a still photo |
-| Landscape / Portrait | Camera crop: 4:3 or 3:4 |
-| Change photo | Load your own image (switches to Photo) |
-| **Take photo** / **Save photo** (bottom center), or **S** | Capture and save as PNG |
-| **Take another** | Go back to the live camera |
-| Save TXT | Save the result as plain text |
+| Control                                                   | Effect                                                  |
+| --------------------------------------------------------- | ------------------------------------------------------- |
+| Columns, Contrast, Brightness                             | Detail level and tone                                   |
+| Standard / Detailed / Blocks                              | Character set (`.:-=+*#%@`, 70 characters, or `░▒▓█`)   |
+| Mono / Color                                              | White text, or each character in the color of its pixel |
+| Normal / Invert                                           | Swap dark and bright                                    |
+| Camera / Photo                                            | Live webcam, or a still photo                           |
+| Landscape / Portrait                                      | Camera crop: 4:3 or 3:4                                 |
+| Change photo                                              | Load your own image (switches to Photo)                 |
+| **Take photo** / **Save photo** (bottom center), or **S** | Capture and save as PNG                                 |
+| **Take another**                                          | Go back to the live camera                              |
+| Save TXT                                                  | Save the result as plain text                           |
 
 **Camera.** While the panel is open, the webcam is shown as live ASCII art, mirrored like a selfie. Press **Take photo** to freeze the frame. The rows are then typed out one by one, the same reveal you see when you change the character set. When the reveal finishes, the image is saved as `ascii-art.png`, cropped to the ASCII art without the empty screen around it. The result stays on screen. Changing its style replays the reveal without saving again, and **S** saves it again. **Take another** returns to the live camera without taking a new photo.
 
 In Photo mode the button reads **Save photo**: it replays the reveal on the photo and saves when it finishes. If camera access is denied, the panel falls back to the photo. The camera only runs while the panel is open. The default photo is `assets/photo.jpg`.
 
-### Receipt Barcode (`sketches/receipt.js`)
+### Receipt Barcode (`sketches/receipt/`)
 
 A realtime webcam version of the [receipt image processing sketch by vjthlk](https://editor.p5js.org/vjthlk/sketches/fWbxwrifY), itself inspired by @samdape. The image is split into a grid of cells twice as tall as they are wide. Each cell's brightness picks a Unicode block character from `█` (darkest) to `▏`, or a space (lightest). The characters are drawn large enough to overlap, so they join into vertical barcode lines on a grey `#B9BFC8` background.
 
 The camera only turns on while the panel is open. The dashboard preview and the **Photo** source use `assets/receipt.jpg`. If camera access is denied, the filter falls back to that photo. **Change photo** loads your own image as the Photo source, so the receipt barcode is made from it. The dashboard preview keeps the default photo.
 
-| Control | Effect |
-|---|---|
-| Brightness, Resolution, Spacing | Same three sliders as the original sketch |
-| Camera / Photo | Image source |
-| Change photo | Load your own image (switches to Photo) |
-| Mirror / Normal, or **M** | Flip the camera image like a mirror |
+| Control                                                      | Effect                                                    |
+| ------------------------------------------------------------ | --------------------------------------------------------- |
+| Brightness, Resolution, Spacing                              | Same three sliders as the original sketch                 |
+| Camera / Photo                                               | Image source                                              |
+| Change photo                                                 | Load your own image (switches to Photo)                   |
+| Mirror / Normal, or **M**                                    | Flip the camera image like a mirror                       |
 | **Take photo** / **Print receipt** (bottom center), or **S** | Freeze the frame (or the photo) and print it as a receipt |
-| **Take another** | Tear off the receipt and go back to the live view |
+| **Take another**                                             | Tear off the receipt and go back to the live view         |
 
-**Photo receipt.** Pressing **Take photo** freezes the current frame. A receipt then feeds out of a printer slot at the top of the screen in 5 steps of 800 ms each, like a real thermal printer. It stops when its barcode is exactly in the middle of the screen. The barcode is the captured frame, drawn with the same block characters. The receipt also shows the date and time and the settings used. Everything on it is drawn in code, so no receipt image is needed.
+**Photo receipt.** Pressing **Take photo** freezes the current frame. A receipt then feeds out of a printer slot at the top of the screen in 5 steps of 320 ms each, like a real thermal printer. It stops when its barcode is exactly in the middle of the screen. The barcode is the captured frame, drawn with the same block characters. The receipt also shows the date and time and the settings used. Everything on it is drawn in code, so no receipt image is needed.
 
 When printing finishes, the receipt is saved as `receipt-barcode.png` (the receipt on a light grey background) and stays on screen. Press **S** to save it again. **Take another** drops the receipt quickly, as if it were torn off the printer, and returns to the live view. It does not take a new photo until you press **Take photo** again. Leaving the panel cancels a print in progress.
 
@@ -110,14 +110,30 @@ Two differences from the original code:
 ## Project structure
 
 ```
-index.html          dashboard markup (3 panels + back buttons)
-style.css           layout, panel animations, control card
-js/dashboard.js     panel focus/back logic and the shared control UI helpers
-sketches/crt.js     Analog CRT
-sketches/ascii.js   ASCII Art
-sketches/receipt.js Receipt Barcode filter
-assets/             photos and the site icon
-libraries/          p5.js
+index.html                  dashboard markup (3 panels, back + capture buttons)
+style.css                   layout, panel animations, control card
+js/
+  dashboard.js              panel focus/back logic and the shared control UI helpers
+  camera.js                 shared webcam helper (start, stop, ready)
+  photo-input.js            shared "Change photo" button
+sketches/
+  crt/
+    shaders.js              CRT + Phosphor Grid GLSL shaders
+    scene.js                grid floor + 3D shapes
+    osd.js                  on-screen display text (PLAY, channel, timecode, REC)
+    crt.js                  the sketch: sources, filters, capture, controls
+  ascii/
+    convert.js              image -> text conversion, row drawing, PNG crop
+    ascii.js                the sketch: sources, reveal, capture, controls
+  receipt/
+    blocks.js               block-character barcode drawing
+    paper.js                the printed receipt (paper texture, text, PNG export)
+    printer.js              print / drop animation
+    receipt.js              the sketch: live filter, photo booth, controls
+assets/                     photos and the site icon
+libraries/                  p5.js
 ```
+
+Each sketch is split into small files in its own folder. Helper files attach to a small global namespace (`window.CRT`, `window.ASCII`, `window.RECEIPT`) and are loaded before the main sketch file in `index.html`. No modules or build step are needed.
 
 Each sketch runs in p5's instance mode (`new p5(sketch, element)`), so all three canvases can live on one page. Each sketch registers itself in `window.SKETCHES[id]` with a `setMode(mode)` function. The dashboard calls it with `overview`, `focused` or `hidden`, and the sketch uses it to resize its content, start or stop the camera, and pause when hidden.

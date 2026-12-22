@@ -99,9 +99,25 @@
       <span class="back-text"></span>
     </button>
 
+    <!-- Dashboard + shared helpers -->
     <script src="js/dashboard.js"></script>
-    <script src="sketches/crt.js"></script>
-    <script src="sketches/ascii.js"></script>
-    <script src="sketches/receipt.js"></script>
+    <script src="js/camera.js"></script>
+    <script src="js/photo-input.js"></script>
+
+    <!-- Analog CRT: helpers first, then the sketch -->
+    <script src="sketches/crt/shaders.js"></script>
+    <script src="sketches/crt/scene.js"></script>
+    <script src="sketches/crt/osd.js"></script>
+    <script src="sketches/crt/crt.js"></script>
+
+    <!-- ASCII Art -->
+    <script src="sketches/ascii/convert.js"></script>
+    <script src="sketches/ascii/ascii.js"></script>
+
+    <!-- Receipt Barcode -->
+    <script src="sketches/receipt/blocks.js"></script>
+    <script src="sketches/receipt/paper.js"></script>
+    <script src="sketches/receipt/printer.js"></script>
+    <script src="sketches/receipt/receipt.js"></script>
   </body>
 </html>

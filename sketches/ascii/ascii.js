@@ -2,7 +2,7 @@
  * ASCII ART
  * A photo or the live webcam turned into a grid of text characters.
  *
- * How it works:
+ * How it works (details in sketches/ascii/convert.js):
  *   1. The image is shrunk to a columns × rows grid (1 pixel = 1 character).
  *   2. Each pixel's brightness (luminance) is computed, then contrast & brightness are applied.
  *   3. Brightness is mapped to a character: dark = sparse (" ."), bright = dense ("#@").
@@ -15,24 +15,17 @@
  * Controls (when the panel is open): columns, contrast, brightness, character set,
  * mono/color, invert, camera/photo, portrait/landscape, change photo, save TXT.
  * Key S = take photo.
+ *
+ * Files:
+ *   sketches/ascii/convert.js  image -> text conversion, row drawing, PNG crop
+ *   sketches/ascii/ascii.js    this file: sources, reveal, capture, controls, dashboard hook
+ *   js/camera.js, js/photo-input.js  shared camera + "Change photo" helpers
  */
 (function () {
   const ID = "ascii";
-
-  // Ordered DARK to BRIGHT (dark background, so a space = a dark part of the photo)
-  const CHARSET = [
-    " .:-=+*#%@",
-    // Paul Bourke's charset (reversed so it runs dark -> bright)
-    "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. "
-      .split("")
-      .reverse()
-      .join(""),
-    " ░▒▓█",
-  ];
-  const CHARSET_NAMES = ["Standard", "Detailed", "Blocks"];
+  const { CHARSET_NAMES, convert: convertImage, setFont, drawRow, cropToArt } = window.ASCII;
 
   const BG = 11; // background color #0b0b0b
-  const PREVIEW_COLUMNS = 70; // number of columns in the overview (small panel)
 
   const sketch = (p) => {
     let photo;
@@ -50,9 +43,8 @@
     };
 
     // Conversion result
-    let lines = []; // array of strings, one string per row
-    let pixelColors = []; // original color of each character [r,g,b] (for color mode)
-    let layout = null; // position & size of the ASCII image on the canvas
+    let art = null; // { lines, pixelColors, layout } from convert.js
+    let layout = null; // position & size of the ASCII image on the canvas (= art.layout)
     let charAspect = 0.6; // monospace character width / height (measured in setup)
 
     // Reveal animation (rows appear one by one), time-based
@@ -66,11 +58,23 @@
     const sampler = document.createElement("canvas");
     const sctx = sampler.getContext("2d", { willReadFrequently: true });
 
-    // Camera
-    let video = null;
-    let stream = null;
-    let requesting = false;
     let message = "";
+
+    // Shared camera helper (js/camera.js); created right away because the
+    // dashboard may call setMode() before setup() has run
+    const cam = Camera.create({
+      isWanted: () => mode === "focused" && settings.useCamera,
+      onStatus: () => (message = "Starting camera…"),
+      onReady: (wanted) => {
+        message = "";
+        if (wanted && phase === "live") p.loop();
+        updateCaptureButton();
+      },
+      onFail: (reason) =>
+        cameraFailed(
+          reason === "unsupported" ? "Browser does not support camera" : "Camera not available — showing photo",
+        ),
+    });
 
     // Capture state: "live" | "revealing" | "shown"
     let phase = "live";
@@ -95,12 +99,6 @@
       p.textSize(100);
       charAspect = p.textWidth("M") / 100;
 
-      video = document.createElement("video");
-      video.playsInline = true;
-      video.muted = true;
-      video.style.display = "none";
-      document.body.appendChild(video);
-
       createControls();
       rebuild();
     };
@@ -110,52 +108,13 @@
       rebuild();
     };
 
-    // ---------- Camera ----------
-    function cameraReady() {
-      return stream && video.readyState >= 2 && video.videoWidth > 0;
-    }
-
-    async function startCamera() {
-      if (stream || requesting) return;
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        cameraFailed("Browser does not support camera");
-        return;
-      }
-      requesting = true;
-      message = "Starting camera…";
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false,
-        });
-        video.srcObject = stream;
-        await video.play();
-        message = "";
-        // Panel closed while waiting for permission? turn it off again
-        if (mode !== "focused" || !settings.useCamera) stopCamera();
-        else if (phase === "live") p.loop();
-      } catch (err) {
-        console.warn("Camera failed:", err);
-        stream = null;
-        cameraFailed("Camera not available — showing photo");
-      } finally {
-        requesting = false;
-        updateCaptureButton();
-      }
-    }
-
+    // ---------- Sources ----------
     function cameraFailed(text) {
       message = text;
       settings.useCamera = false;
       if (sourceChoice) sourceChoice.setActive(1);
       updateCaptureButton();
       rebuild();
-    }
-
-    function stopCamera() {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-      stream = null;
-      if (video) video.srcObject = null;
     }
 
     // Live camera view: open panel, camera selected, nothing captured
@@ -165,8 +124,8 @@
 
     // Centre crop of the video to 3:4 (portrait) or 4:3 (landscape)
     function cameraCrop() {
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
+      const vw = cam.video.videoWidth;
+      const vh = cam.video.videoHeight;
       const target = settings.portrait ? 3 / 4 : 4 / 3;
       let sw = vw;
       let sh = vh;
@@ -180,80 +139,15 @@
       if (frozen) {
         return { src: frozen, sx: 0, sy: 0, sw: frozen.width, sh: frozen.height, mirror: false, kind: "Camera" };
       }
-      if (liveCamera() && cameraReady()) {
-        return { src: video, ...cameraCrop(), mirror: true, kind: "Camera" };
+      if (liveCamera() && cam.ready()) {
+        return { src: cam.video, ...cameraCrop(), mirror: true, kind: "Camera" };
       }
       return { src: photo.canvas, sx: 0, sy: 0, sw: photo.width, sh: photo.height, mirror: false, kind: "Photo" };
     }
 
-    // ---------- Image -> text conversion ----------
     function convert(source) {
-      const { src, sx, sy, sw, sh, mirror } = source;
-      const w = p.width;
-      const h = p.height;
-
-      // Image box: in overview only ~1/3 of the screen is visible in the panel.
-      // When focused, leave room for the title, the control card and the capture button.
-      const focused = mode === "focused";
-      const boxW = focused ? Math.max(w * 0.5, w - 680) : (w / 3) * 0.88;
-      const boxH = focused ? Math.max(h * 0.5, h - 220) : h * 0.8;
-
-      // Fit the image into the box, keeping its aspect ratio
-      const scale = Math.min(boxW / sw, boxH / sh);
-      const imageW = sw * scale;
-      const imageH = sh * scale;
-
-      const columns = focused ? settings.columns : PREVIEW_COLUMNS;
-      const cellWidth = imageW / columns;
-      const fontSize = cellWidth / charAspect; // height of 1 character
-      const rowCount = Math.max(1, Math.round(imageH / fontSize));
-
-      layout = {
-        x: (w - imageW) / 2,
-        y: (h - rowCount * fontSize) / 2,
-        fontSize,
-        cellWidth,
-        columns,
-        rowCount,
-      };
-
-      // Shrink the image: 1 resulting pixel = 1 character
-      if (sampler.width !== columns || sampler.height !== rowCount) {
-        sampler.width = columns;
-        sampler.height = rowCount;
-      }
-      sctx.save();
-      sctx.imageSmoothingQuality = "high";
-      if (mirror) sctx.setTransform(-1, 0, 0, 1, columns, 0);
-      sctx.drawImage(src, sx, sy, sw, sh, 0, 0, columns, rowCount);
-      sctx.restore();
-      const px = sctx.getImageData(0, 0, columns, rowCount).data;
-
-      const chars = CHARSET[settings.charset];
-      lines = [];
-      pixelColors = [];
-
-      for (let y = 0; y < rowCount; y++) {
-        let text = "";
-        const rowColors = [];
-        for (let x = 0; x < columns; x++) {
-          const i = (y * columns + x) * 4;
-          const r = px[i];
-          const g = px[i + 1];
-          const b = px[i + 2];
-
-          // Luminance (the human eye is most sensitive to green)
-          let v = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-          v = (v - 0.5) * settings.contrast + 0.5 + settings.brightness;
-          v = p.constrain(v, 0, 1);
-          if (settings.invert) v = 1 - v;
-
-          text += chars[Math.round(v * (chars.length - 1))];
-          rowColors.push([r, g, b]);
-        }
-        lines.push(text);
-        pixelColors.push(rowColors);
-      }
+      art = convertImage(p, source, { focused: mode === "focused", settings, charAspect, sctx });
+      layout = art.layout;
     }
 
     // ---------- Drawing ----------
@@ -269,7 +163,7 @@
       // Live camera: convert every frame and draw all rows at once
       if (liveCamera()) {
         p.background(BG);
-        if (cameraReady()) {
+        if (cam.ready()) {
           convert(currentSource());
           drawAllRows();
           if (infoEl && (infoDirty || p.frameCount % 15 === 0)) {
@@ -286,8 +180,8 @@
       // Add new rows based on elapsed time (earlier rows are not cleared)
       const progress = Math.min(1, (p.millis() - revealStartedAt) / REVEAL_DURATION);
       const target = Math.ceil(layout.rowCount * progress);
-      setFont();
-      for (let y = rowsDrawn; y < target; y++) drawRow(y);
+      setFont(p.drawingContext, layout);
+      for (let y = rowsDrawn; y < target; y++) drawRow(p.drawingContext, art, y, settings);
       rowsDrawn = target;
 
       if (rowsDrawn >= layout.rowCount) {
@@ -296,44 +190,11 @@
       }
     };
 
-    function setFont() {
-      const ctx = p.drawingContext;
-      ctx.font = `${layout.fontSize}px monospace`;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-    }
-
     function drawAllRows() {
-      setFont();
-      for (let y = 0; y < layout.rowCount; y++) drawRow(y);
-      rowsDrawn = layout.rowCount;
-    }
-
-    // Uses the canvas's native fillText (same result as p.text(), but faster),
-    // which keeps the live camera smooth.
-    function drawRow(y) {
       const ctx = p.drawingContext;
-      const posY = layout.y + y * layout.fontSize;
-      // Block characters may use a fallback font with a different width,
-      // so they are drawn one by one to stay aligned to the grid
-      if (settings.color || settings.charset === 2) {
-        // Color mode: each character gets the color of its original pixel
-        if (!settings.color) ctx.fillStyle = "rgb(235,235,235)";
-        const row = lines[y];
-        for (let x = 0; x < layout.columns; x++) {
-          const c = row[x];
-          if (c === " ") continue;
-          if (settings.color) {
-            const [r, g, b] = pixelColors[y][x];
-            ctx.fillStyle = `rgb(${r},${g},${b})`;
-          }
-          ctx.fillText(c, layout.x + x * layout.cellWidth, posY);
-        }
-      } else {
-        // Mono mode: a whole row at once (faster)
-        ctx.fillStyle = "rgb(235,235,235)";
-        ctx.fillText(lines[y], layout.x, posY);
-      }
+      setFont(ctx, layout);
+      for (let y = 0; y < layout.rowCount; y++) drawRow(ctx, art, y, settings);
+      rowsDrawn = layout.rowCount;
     }
 
     function drawMessage() {
@@ -388,7 +249,7 @@
       if (phase !== "live" || mode !== "focused") return;
 
       if (settings.useCamera) {
-        if (!cameraReady()) return;
+        if (!cam.ready()) return;
         // Freeze the cropped, mirrored camera frame
         const c = cameraCrop();
         frozen = document.createElement("canvas");
@@ -396,7 +257,7 @@
         frozen.height = Math.round(c.sh);
         const fctx = frozen.getContext("2d");
         fctx.setTransform(-1, 0, 0, 1, frozen.width, 0);
-        fctx.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, frozen.width, frozen.height);
+        fctx.drawImage(cam.video, c.sx, c.sy, c.sw, c.sh, 0, 0, frozen.width, frozen.height);
       }
 
       phase = "revealing";
@@ -440,6 +301,12 @@
       captureBtn.disabled = phase === "revealing";
     }
 
+    /** Saves only the ASCII image area (plus a small margin), not the whole screen. */
+    function savePNG() {
+      if (!layout) return;
+      p.saveCanvas(cropToArt(p, layout), "ascii-art", "png");
+    }
+
     // ---------- HTML control panel ----------
     function createControls() {
       const box = document.getElementById("controls-ascii");
@@ -473,9 +340,9 @@
         resetCapture();
         if (settings.useCamera) {
           message = "";
-          startCamera();
+          cam.start();
         } else {
-          stopCamera();
+          cam.stop();
         }
         rebuild();
       });
@@ -484,32 +351,17 @@
         rebuild();
       });
 
-      // Hidden file input for changing the photo
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = "image/*";
-      input.hidden = true;
-      box.appendChild(input);
-      input.addEventListener("change", () => {
-        const file = input.files[0];
-        if (!file) return;
-        const url = URL.createObjectURL(file);
-        p.loadImage(url, (img) => {
-          photo = img;
-          URL.revokeObjectURL(url);
-          // A new photo means photo mode
-          settings.useCamera = false;
-          sourceChoice.setActive(1);
-          stopCamera();
-          message = "";
-          resetCapture();
-          rebuild();
-        });
-        input.value = "";
+      UI.photoButton(box, p, (img) => {
+        photo = img;
+        // A new photo means photo mode
+        settings.useCamera = false;
+        sourceChoice.setActive(1);
+        cam.stop();
+        message = "";
+        resetCapture();
+        rebuild();
       });
-
-      UI.button(box, "Change photo", () => input.click());
-      UI.button(box, "Save TXT", () => p.saveStrings(lines, "ascii-art", "txt"));
+      UI.button(box, "Save TXT", () => p.saveStrings(art.lines, "ascii-art", "txt"));
       infoEl = UI.info(box, "<b>S</b> take photo");
 
       // Big bottom-center button: "Take photo" / "Save photo" / "Take another"
@@ -519,29 +371,6 @@
         else capture();
       });
       updateCaptureButton();
-    }
-
-    /** Saves only the ASCII image area (plus a small margin), not the whole screen. */
-    function savePNG() {
-      if (!layout) return;
-      const PAD = 12; // glyphs (blocks, bold) can overhang their cell a little
-      const x0 = Math.max(0, layout.x - PAD);
-      const y0 = Math.max(0, layout.y - PAD);
-      const x1 = Math.min(p.width, layout.x + layout.columns * layout.cellWidth + PAD);
-      const y1 = Math.min(p.height, layout.y + layout.rowCount * layout.fontSize + PAD);
-
-      // Copy at device resolution so the file is as sharp as the screen
-      const d = p.pixelDensity();
-      const sx = Math.floor(x0 * d);
-      const sy = Math.floor(y0 * d);
-      const sw = Math.ceil((x1 - x0) * d);
-      const sh = Math.ceil((y1 - y0) * d);
-
-      const out = document.createElement("canvas");
-      out.width = sw;
-      out.height = sh;
-      out.getContext("2d").drawImage(p.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-      p.saveCanvas(out, "ascii-art", "png");
     }
 
     p.keyPressed = () => {
@@ -558,12 +387,12 @@
         const previous = mode;
         mode = m;
         if (m === "focused") {
-          if (settings.useCamera) startCamera();
+          if (settings.useCamera) cam.start();
           rebuild();
           return;
         }
         // The camera is only on while the panel is open
-        stopCamera();
+        cam.stop();
         resetCapture();
         if (m === "hidden") {
           p.noLoop();
