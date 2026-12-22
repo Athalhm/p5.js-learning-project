@@ -68,7 +68,7 @@ A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. V
 | **Take another** | Go back to the live camera |
 | Save TXT | Save the result as plain text |
 
-**Camera.** While the panel is open, the webcam is shown as live ASCII art, mirrored like a selfie. Press **Take photo** to freeze the frame. The rows are then typed out one by one, the same reveal you see when you change the character set. When the reveal finishes, the image is saved as `ascii-art.png`. The result stays on screen. Changing its style replays the reveal without saving again, and **S** saves it again. **Take another** returns to the live camera without taking a new photo.
+**Camera.** While the panel is open, the webcam is shown as live ASCII art, mirrored like a selfie. Press **Take photo** to freeze the frame. The rows are then typed out one by one, the same reveal you see when you change the character set. When the reveal finishes, the image is saved as `ascii-art.png`, cropped to the ASCII art without the empty screen around it. The result stays on screen. Changing its style replays the reveal without saving again, and **S** saves it again. **Take another** returns to the live camera without taking a new photo.
 
 In Photo mode the button reads **Save photo**: it replays the reveal on the photo and saves when it finishes. If camera access is denied, the panel falls back to the photo. The camera only runs while the panel is open. The default photo is `assets/photo.jpg`.
 

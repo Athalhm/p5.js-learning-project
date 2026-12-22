@@ -521,8 +521,27 @@
       updateCaptureButton();
     }
 
+    /** Saves only the ASCII image area (plus a small margin), not the whole screen. */
     function savePNG() {
-      p.saveCanvas("ascii-art", "png");
+      if (!layout) return;
+      const PAD = 12; // glyphs (blocks, bold) can overhang their cell a little
+      const x0 = Math.max(0, layout.x - PAD);
+      const y0 = Math.max(0, layout.y - PAD);
+      const x1 = Math.min(p.width, layout.x + layout.columns * layout.cellWidth + PAD);
+      const y1 = Math.min(p.height, layout.y + layout.rowCount * layout.fontSize + PAD);
+
+      // Copy at device resolution so the file is as sharp as the screen
+      const d = p.pixelDensity();
+      const sx = Math.floor(x0 * d);
+      const sy = Math.floor(y0 * d);
+      const sw = Math.ceil((x1 - x0) * d);
+      const sh = Math.ceil((y1 - y0) * d);
+
+      const out = document.createElement("canvas");
+      out.width = sw;
+      out.height = sh;
+      out.getContext("2d").drawImage(p.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      p.saveCanvas(out, "ascii-art", "png");
     }
 
     p.keyPressed = () => {
