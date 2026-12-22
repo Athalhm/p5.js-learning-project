@@ -5,8 +5,8 @@ Three creative coding pieces built with [p5.js](https://p5js.org/) and shown in 
 | Piece | What it does |
 |---|---|
 | **Analog CRT** | A spinning 3D object, the webcam or a photo, shown through a tube TV (CRT) shader |
-| **ASCII Art** | Turns a photo or the live webcam into text characters |
-| **Receipt Barcode** | A live webcam filter that draws the image as thermal receipt-style barcode lines |
+| **ASCII Art** | Turns any image into text characters |
+| **Receipt Barcode** | Draws any image as thermal receipt-style barcode lines |
 
 Plain HTML, CSS and JavaScript. No build step and no dependencies beyond p5.js, which is included in `libraries/`.
 
