@@ -4,7 +4,7 @@ Three creative coding pieces built with [p5.js](https://p5js.org/) and shown in 
 
 | Piece | What it does |
 |---|---|
-| **Analog CRT** | A spinning 3D object drawn as green phosphor lines, shown through a tube TV (CRT) shader |
+| **Analog CRT** | A spinning 3D object, the webcam or a photo, shown through a tube TV (CRT) shader |
 | **ASCII Art** | Turns a photo or the live webcam into text characters |
 | **Receipt Barcode** | A live webcam filter that draws the image as thermal receipt-style barcode lines |
 
@@ -44,9 +44,20 @@ A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. V
 | Control | Effect |
 |---|---|
 | Screen curve, Scanlines, Noise & glitch, Color aberration | Strength of each effect |
-| Torus Knot / Globe / Cube, or keys **1–3** | Switch shape |
+| Grid size | Size of the Phosphor grid cells |
+| Torus Knot / Globe / Cube, or keys **1–3** | Switch shape (and go back to Object) |
+| Object / Camera / Photo | What is on the screen |
+| CRT / Phosphor | Filter |
+| Change photo | Load your own image (switches to Photo) |
 | Mouse drag | Rotate the object |
-| Save PNG, or **S** | Save the current frame |
+| **Take photo** (bottom center), or **S** | Capture and save as PNG |
+| **Take another** | Go back to the live screen |
+
+**Sources.** **Camera** shows the webcam full screen, mirrored like a selfie, and only runs while the panel is open. **Photo** shows `assets/photo.jpg` or your own image. If camera access is denied, the panel falls back to the photo. The dashboard preview always shows the spinning object.
+
+**Phosphor filter.** A second filter shader splits the picture into tall cells. Each cell becomes one soft, rounded vertical dash in green phosphor, with brightness following the picture and a glow that bleeds from bright areas, like a lo-fi sci-fi video monitor. The CRT effects still apply on top, with the RGB mask and color fringes toned down.
+
+**Take photo.** The finished frame freezes and plays a quick TV snap (about 0.45 s): the picture collapses into a bright line, like an old TV switching off, and springs open again. When it ends, the frame is saved as `analog-crt.png`. It stays on screen, and **S** saves it again. **Take another** returns to the live screen after a short burst of static.
 
 ### ASCII Art (`sketches/ascii.js`)
 

@@ -1,15 +1,20 @@
 /**
  * ANALOG CRT OBJECT
- * A spinning 3D object (green phosphor vector style), then the whole canvas
- * gets a tube TV (CRT) look using a filter shader.
+ * A spinning 3D object (green phosphor vector style), the webcam or a photo,
+ * shown on a tube TV (CRT) using filter shaders.
  *
  * Every frame:
- *   1. Draw the grid floor + 3D object on the WEBGL canvas.
- *   2. Draw the OSD text (CH, PLAY, timecode) from a 2D buffer on top of the object.
- *   3. p.filter(crtShader) -> curved screen, scanlines, color aberration, noise, etc.
+ *   1. Draw the source on the WEBGL canvas: grid floor + 3D object, or the camera / photo.
+ *   2. Optional "Phosphor" filter: the picture becomes a grid of soft green dashes.
+ *   3. Draw the OSD text (CH, PLAY, timecode) from a 2D buffer on top.
+ *   4. p.filter(crtShader) -> curved screen, scanlines, color aberration, noise, etc.
  *
- * Controls (when the panel is open): effect sliders, keys 1/2/3 switch shape,
- * drag the mouse to rotate the object, S saves a PNG.
+ * Take photo freezes the finished frame, plays a quick TV snap (squeeze to a line and back)
+ * and saves the PNG when it ends.
+ *
+ * Controls (when the panel is open): effect sliders, shape, source, filter,
+ * change photo, keys 1/2/3 switch shape, drag the mouse to rotate the object,
+ * S takes a photo.
  */
 (function () {
   const ID = "crt";
@@ -108,11 +113,78 @@ void main() {
 }
 `;
 
+  // ---------- Phosphor Grid fragment shader ----------
+  // The picture is split into tall cells. Each cell becomes one soft, rounded
+  // vertical dash whose brightness follows the picture, in green phosphor
+  // with a glow that bleeds from bright areas.
+  const GRID_FRAG = `
+precision highp float;
+
+varying vec2 vTexCoord;
+uniform sampler2D tex0;
+uniform vec2 canvasSize;
+uniform vec2 uCell; // cell size in pixels (width, height)
+
+float lum(vec2 uv) {
+  return dot(texture2D(tex0, uv).rgb, vec3(0.299, 0.587, 0.114));
+}
+
+// Brightness of one cell: centre + 4 inner points, so thin lines aren't missed
+float cellLum(vec2 center, vec2 q) {
+  float c = lum(center);
+  float a = lum(center + vec2( q.x,  q.y));
+  float b = lum(center + vec2(-q.x,  q.y));
+  float d = lum(center + vec2( q.x, -q.y));
+  float e = lum(center + vec2(-q.x, -q.y));
+  float mx = max(c, max(max(a, b), max(d, e)));
+  float avg = (c + a + b + d + e) / 5.0;
+  // contrast curve: deep darks, glowing highlights (like the phosphor references)
+  return smoothstep(0.06, 0.85, mix(avg, mx, 0.5));
+}
+
+void main() {
+  vec2 px = vTexCoord * canvasSize;
+  vec2 cell = floor(px / uCell);
+  vec2 local = (px - cell * uCell) / uCell - 0.5; // -0.5 .. 0.5 inside the cell
+  vec2 step = uCell / canvasSize;                  // one cell in uv units
+  vec2 center = (cell + 0.5) * step;
+  vec2 q = step * 0.25;
+
+  float l = cellLum(center, q);
+
+  // Soft rounded vertical dash (rounded-box distance, smooth edge)
+  vec2 halfSize = vec2(0.22, 0.40);
+  float r = 0.14;
+  vec2 d = abs(local) - halfSize + r;
+  float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+  float dash = 1.0 - smoothstep(-0.04, 0.08, dist);
+
+  // Glow: average brightness of the neighbouring cells
+  float g = (cellLum(center + vec2(step.x, 0.0), q) + cellLum(center - vec2(step.x, 0.0), q)
+           + cellLum(center + vec2(0.0, step.y), q) + cellLum(center - vec2(0.0, step.y), q)) * 0.25;
+  float glow = l * 0.6 + g * 0.4;
+
+  vec3 bg = vec3(0.01, 0.05, 0.04);
+  vec3 mint = vec3(0.55, 1.0, 0.8);
+  vec3 dashColor = mix(vec3(0.05, 0.35, 0.22), mint, l) + vec3(0.35) * smoothstep(0.75, 1.0, l);
+
+  vec3 col = bg + dashColor * dash * (0.15 + 0.95 * l) * l + vec3(0.08, 0.50, 0.34) * glow * glow * 0.45;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
   const SHAPE_NAMES = ["Torus Knot", "Globe", "Cube"];
+  const SOURCE_NAMES = ["Object", "Camera", "Photo"];
+
+  const CAPTURE_MS = 300; // TV snap after Take photo (squeeze to a line, open again)
+  const RESUME_MS = 300; // static burst after Take another
 
   const sketch = (p) => {
     let crtShader;
+    let gridShader;
     let osd; // 2D buffer for the On-Screen Display text
+    let srcG; // 2D buffer the camera / photo is drawn into (uploaded as a texture)
+    let photo;
     let mode = "overview";
 
     let shape = 0; // index into SHAPE_NAMES
@@ -123,34 +195,129 @@ void main() {
     let drag = null;
     let scale = 1; // animated so the object fits both the small panel and full screen
 
-    const effects = { curve: 1, scan: 0.8, noise: 0.6, aberr: 1 };
+    const effects = { curve: 1, scan: 0.8, noise: 0.6, aberr: 1, grid: 9 };
+    const settings = { source: 0, phosphor: false };
+
+    // Camera
+    let video = null;
+    let stream = null;
+    let requesting = false;
+    let message = "";
+
+    // Capture state: "live" | "capturing" | "shown" | "resuming"
+    let phase = "live";
+    let phaseStart = 0;
+    let captureRequested = false;
+    let frozen = null; // p5.Image of the finished frame
+
     let shapeChoice;
+    let sourceChoice;
+    let captureBtn;
+
+    p.preload = () => {
+      photo = p.loadImage("assets/photo.jpg");
+    };
 
     p.setup = () => {
       p.pixelDensity(1); // the CRT look doesn't need retina, and it is lighter
       const c = p.createCanvas(p.windowWidth, p.windowHeight, p.WEBGL);
       crtShader = p.createFilterShader(CRT_FRAG);
-      createOSD();
+      gridShader = p.createFilterShader(GRID_FRAG);
+      createBuffers();
       attachDrag(c.elt);
+
+      video = document.createElement("video");
+      video.playsInline = true;
+      video.muted = true;
+      video.style.display = "none";
+      document.body.appendChild(video);
+
       createControls();
     };
 
-    function createOSD() {
+    function createBuffers() {
       osd = p.createGraphics(p.width, p.height);
       osd.pixelDensity(1);
+      // Half resolution is plenty for a 640×480 camera on a CRT
+      srcG = p.createGraphics(Math.ceil(p.width / 2), Math.ceil(p.height / 2));
+      srcG.pixelDensity(1);
     }
 
     p.windowResized = () => {
       p.resizeCanvas(p.windowWidth, p.windowHeight);
       osd.remove();
-      createOSD();
+      srcG.remove();
+      createBuffers();
     };
+
+    // ---------- Camera ----------
+    function cameraReady() {
+      return stream && video.readyState >= 2 && video.videoWidth > 0;
+    }
+
+    async function startCamera() {
+      if (stream || requesting) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        cameraFailed("NO CAMERA SUPPORT");
+        return;
+      }
+      requesting = true;
+      message = "STARTING CAMERA…";
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        video.srcObject = stream;
+        await video.play();
+        message = "";
+        // Panel closed or source changed while waiting for permission? turn it off again
+        if (mode !== "focused" || settings.source !== 1) stopCamera();
+      } catch (err) {
+        console.warn("Camera failed:", err);
+        stream = null;
+        cameraFailed("NO CAMERA - SHOWING PHOTO");
+      } finally {
+        requesting = false;
+      }
+    }
+
+    function cameraFailed(text) {
+      message = text;
+      setSource(2);
+    }
+
+    function stopCamera() {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+      if (video) video.srcObject = null;
+    }
+
+    function setSource(i) {
+      settings.source = i;
+      if (sourceChoice) sourceChoice.setActive(i);
+      if (i === 1) {
+        message = "";
+        if (mode === "focused") startCamera();
+      } else {
+        stopCamera();
+      }
+    }
+
+    // What is on screen: the overview always shows the object with the plain CRT look
+    function activeSource() {
+      return mode === "focused" ? settings.source : 0;
+    }
+    function phosphorOn() {
+      return mode === "focused" && settings.phosphor;
+    }
 
     // ---------- Mouse drag to rotate the object ----------
     function attachDrag(el) {
       el.style.touchAction = "none";
       el.addEventListener("pointerdown", (e) => {
-        if (mode !== "focused") return;
+        if (mode !== "focused" || activeSource() !== 0 || phase !== "live")
+          return;
         drag = { x: e.clientX, y: e.clientY };
         el.setPointerCapture(e.pointerId);
       });
@@ -206,16 +373,99 @@ void main() {
         0.1,
         (v) => (effects.aberr = v),
       );
-      shapeChoice = UI.choice(box, SHAPE_NAMES, shape, (i) => (shape = i));
-      UI.button(box, "Save PNG", save);
+      UI.slider(
+        box,
+        "Grid size",
+        4,
+        16,
+        effects.grid,
+        1,
+        (v) => (effects.grid = v),
+      );
+
+      shapeChoice = UI.choice(box, SHAPE_NAMES, shape, (i) => {
+        shape = i;
+        if (settings.source !== 0) setSource(0);
+      });
+      sourceChoice = UI.choice(box, SOURCE_NAMES, settings.source, (i) =>
+        setSource(i),
+      );
+      UI.choice(
+        box,
+        ["CRT", "Phosphor"],
+        0,
+        (i) => (settings.phosphor = i === 1),
+      );
+
+      // Hidden file input for loading your own photo
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.hidden = true;
+      box.appendChild(input);
+      input.addEventListener("change", () => {
+        const file = input.files[0];
+        input.value = "";
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        p.loadImage(url, (img) => {
+          URL.revokeObjectURL(url);
+          photo = img;
+          message = "";
+          setSource(2); // a new photo means photo mode
+          if (phase === "shown") resetCapture();
+        });
+      });
+      UI.button(box, "Change photo", () => input.click());
+
       UI.info(
         box,
-        "Drag to rotate · keys <b>1–3</b> switch shape · <b>S</b> save",
+        "Drag to rotate · keys <b>1–3</b> shape · <b>S</b> take photo",
       );
+
+      // Big bottom-center button: "Take photo" / "Take another"
+      captureBtn = document.getElementById("capture-crt");
+      captureBtn.addEventListener("click", () => {
+        if (phase === "live") capture();
+        else if (phase === "shown") takeAnother();
+      });
+      updateCaptureButton();
     }
 
-    function save() {
-      p.saveCanvas("analog-crt", "png");
+    // ---------- Capture ----------
+    function capture() {
+      if (phase !== "live" || mode !== "focused") return;
+      message = ""; // keep status text out of the photo
+      captureRequested = true; // grabbed at the end of the next frame
+    }
+
+    function takeAnother() {
+      if (phase !== "shown") return;
+      frozen = null;
+      setPhase("resuming");
+    }
+
+    function resetCapture() {
+      captureRequested = false;
+      frozen = null;
+      setPhase("live");
+    }
+
+    function setPhase(next) {
+      phase = next;
+      phaseStart = p.millis();
+      updateCaptureButton();
+    }
+
+    function updateCaptureButton() {
+      if (!captureBtn) return;
+      captureBtn.querySelector("span").textContent =
+        phase === "shown" ? "Take another" : "Take photo";
+      captureBtn.disabled = phase === "capturing" || phase === "resuming";
+    }
+
+    function savePhoto() {
+      if (frozen) p.saveCanvas(frozen.canvas, "analog-crt", "png");
     }
 
     p.keyPressed = () => {
@@ -223,13 +473,66 @@ void main() {
       if (["1", "2", "3"].includes(p.key)) {
         shape = Number(p.key) - 1;
         shapeChoice.setActive(shape);
+        if (settings.source !== 0) setSource(0);
       }
-      if (p.key === "s" || p.key === "S") save();
+      if (p.key === "s" || p.key === "S") {
+        if (phase === "live") capture();
+        else if (phase === "shown") savePhoto();
+      }
     };
 
     // ---------- Drawing ----------
     p.draw = () => {
+      if (phase === "capturing" || phase === "shown") {
+        drawFrozen();
+        return;
+      }
+
       const t = p.millis() / 1000;
+      const w = p.width;
+      const h = p.height;
+
+      p.background(2, 10, 5);
+      const source = activeSource();
+      if (source === 0) drawObjectScene(t);
+      else drawImageSource(source);
+
+      // Phosphor grid comes before the OSD so the text stays readable
+      if (phosphorOn()) {
+        gridShader.setUniform("uCell", [effects.grid, effects.grid * 1.8]);
+        p.filter(gridShader);
+      }
+
+      // OSD is drawn in front: clear the depth buffer first so nothing can cover it
+      drawOSD(t, source);
+      p.drawingContext.clear(p.drawingContext.DEPTH_BUFFER_BIT);
+      p.image(osd, -w / 2, -h / 2, w, h);
+
+      // After "Take another": a short burst of static
+      let noise = effects.noise;
+      if (phase === "resuming") {
+        const k = Math.min(1, (p.millis() - phaseStart) / RESUME_MS);
+        noise += 5 * (1 - k);
+        if (k >= 1) setPhase("live");
+      }
+
+      // CRT effect over the whole canvas
+      crtShader.setUniform("uTime", t);
+      crtShader.setUniform("uCurve", effects.curve);
+      // The grid is its own pixel pattern: tone down the RGB mask and color fringes
+      crtShader.setUniform("uScan", effects.scan * (phosphorOn() ? 0.15 : 1));
+      crtShader.setUniform("uNoise", noise);
+      crtShader.setUniform("uAberr", effects.aberr * (phosphorOn() ? 0.35 : 1));
+      p.filter(crtShader);
+
+      if (captureRequested) {
+        captureRequested = false;
+        frozen = p.get(); // the finished frame, with every effect
+        setPhase("capturing");
+      }
+    };
+
+    function drawObjectScene(t) {
       const w = p.width;
       const h = p.height;
 
@@ -246,7 +549,6 @@ void main() {
         rotX += velX;
       }
 
-      p.background(2, 10, 5);
       drawFloor(t, scale);
 
       p.push();
@@ -257,20 +559,88 @@ void main() {
       else if (shape === 1) globe(scale);
       else cube(scale, t);
       p.pop();
+    }
 
-      // OSD is drawn in front: clear the depth buffer first so the object can't cover it
-      drawOSD(t);
-      p.drawingContext.clear(p.drawingContext.DEPTH_BUFFER_BIT);
-      p.image(osd, -w / 2, -h / 2, w, h);
+    // Camera or photo, cover-fitted to the whole screen (the CRT curve trims the edges)
+    function drawImageSource(source) {
+      const useVideo = source === 1;
+      if (useVideo && !cameraReady()) return; // still starting: dark screen + OSD message
 
-      // CRT effect over the whole canvas
-      crtShader.setUniform("uTime", t);
-      crtShader.setUniform("uCurve", effects.curve);
-      crtShader.setUniform("uScan", effects.scan);
-      crtShader.setUniform("uNoise", effects.noise);
-      crtShader.setUniform("uAberr", effects.aberr);
-      p.filter(crtShader);
-    };
+      const src = useVideo ? video : photo.canvas;
+      const sw = useVideo ? video.videoWidth : photo.width;
+      const sh = useVideo ? video.videoHeight : photo.height;
+      const gw = srcG.width;
+      const gh = srcG.height;
+      const k = Math.max(gw / sw, gh / sh);
+      const dw = sw * k;
+      const dh = sh * k;
+
+      const ctx = srcG.drawingContext;
+      ctx.save();
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, gw, gh);
+      if (useVideo) ctx.setTransform(-1, 0, 0, 1, gw, 0); // mirror like a selfie
+      ctx.drawImage(src, (gw - dw) / 2, (gh - dh) / 2, dw, dh);
+      ctx.restore();
+
+      p.image(srcG, -p.width / 2, -p.height / 2, p.width, p.height);
+    }
+
+    // Frozen photo + the TV snap: the picture collapses into a bright line
+    // (like an old TV switching off) and springs open again.
+    function drawFrozen() {
+      const w = p.width;
+      const h = p.height;
+      const t = p.millis() - phaseStart;
+      const gl = p.drawingContext;
+
+      p.background(0);
+      p.noStroke();
+
+      // Every timing is a fraction of CAPTURE_MS, so changing it changes the whole animation
+      const COLLAPSE = 0.35; // 0 → 35%: squeeze, accelerating
+      const HOLD = 0.45; //    35 → 45%: thin bright line
+      let squeeze = 1;
+      let flash = 0;
+      if (phase === "capturing") {
+        const u = Math.min(1, t / CAPTURE_MS);
+        if (u < COLLAPSE) {
+          const k = u / COLLAPSE;
+          squeeze = 1 - 0.99 * k * k * k; // ease-in: slow start, snaps shut
+        } else if (u < HOLD) {
+          squeeze = 0.01;
+        } else {
+          const k = (u - HOLD) / (1 - HOLD);
+          squeeze = 0.01 + 0.99 * (1 - Math.pow(1 - k, 3)); // ease-out: springs open, settles
+        }
+        // A light flash right away, so the press feels instant
+        flash = 0.5 * Math.pow(Math.max(0, 1 - u / 0.2), 2);
+      }
+
+      const ih = Math.max(2, h * squeeze);
+      p.image(frozen, -w / 2, -ih / 2, w, ih);
+
+      // The squeezed picture glows brighter, ending in a bright phosphor line
+      const glowAmt = 1 - squeeze;
+      if (glowAmt > 0.02) {
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        p.fill(210, 255, 225, 200 * glowAmt * glowAmt);
+        p.rect(-w / 2, -ih / 2, w, ih);
+        p.fill(230, 255, 240, 255 * glowAmt);
+        p.rect(-w / 2, -2, w, 4);
+      }
+
+      if (flash > 0) {
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        p.fill(235, 255, 240, 255 * flash);
+        p.rect(-w / 2, -h / 2, w, h);
+      }
+
+      if (phase === "capturing" && t >= CAPTURE_MS) {
+        setPhase("shown");
+        savePhoto();
+      }
+    }
 
     // Retro grid floor moving toward the camera
     function drawFloor(t, s) {
@@ -366,7 +736,7 @@ void main() {
     }
 
     // Old-school TV/VCR On-Screen Display text
-    function drawOSD(t) {
+    function drawOSD(t, source) {
       const w = osd.width;
       const h = osd.height;
       const size = Math.max(16, h * 0.035);
@@ -382,11 +752,20 @@ void main() {
       const right = w - margin * 2.2;
       osd.textAlign(p.RIGHT, p.TOP);
       osd.text("▶ PLAY", right, margin);
-      osd.text(
-        "CH 0" + (shape + 1) + "  " + SHAPE_NAMES[shape].toUpperCase(),
-        right,
-        margin + size * 1.4,
-      );
+      const channel =
+        source === 0
+          ? "CH 0" + (shape + 1) + "  " + SHAPE_NAMES[shape].toUpperCase()
+          : source === 1
+            ? "CH 04  CAMERA"
+            : "CH 05  PHOTO";
+      osd.text(channel, right, margin + size * 1.4);
+
+      // Status message (camera starting / not available), top center
+      if (message && mode === "focused") {
+        osd.textAlign(p.CENTER, p.TOP);
+        osd.text(message, w / 2, margin);
+        osd.textAlign(p.RIGHT, p.TOP);
+      }
 
       const seconds = Math.floor(t);
       const tc = [
@@ -410,6 +789,13 @@ void main() {
     window.SKETCHES[ID] = {
       setMode(m) {
         mode = m;
+        if (m === "focused") {
+          if (settings.source === 1) startCamera();
+        } else {
+          // The camera is only on while the panel is open
+          stopCamera();
+          resetCapture();
+        }
         if (m === "hidden") p.noLoop();
         else p.loop();
       },
