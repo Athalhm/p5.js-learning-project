@@ -56,7 +56,8 @@
   const SIDE = 28; // left/right text margin
 
   const sketch = (p) => {
-    let photo;
+    let photo; // default photo: dashboard preview + Photo source
+    let userPhoto = null; // photo loaded with "Change photo"
     let mode = "overview";
 
     const settings = {
@@ -155,6 +156,7 @@
       message = text;
       settings.useCamera = false;
       if (sourceChoice) sourceChoice.setActive(1);
+      updateCaptureButton();
       p.noLoop();
       p.redraw();
     }
@@ -199,11 +201,13 @@
 
       // Pick the source: webcam (once ready) or photo
       const useVideo = cameraReady();
-      const source = useVideo ? video : photo.canvas;
-      const srcW = useVideo ? video.videoWidth : photo.width;
-      const srcH = useVideo ? video.videoHeight : photo.height;
-
       const focused = mode === "focused";
+      // An uploaded photo is used when the panel is open; the dashboard preview
+      // keeps the default photo (PREVIEW_BRIGHTNESS is tuned for it)
+      const still = focused && userPhoto ? userPhoto : photo;
+      const source = useVideo ? video : still.canvas;
+      const srcW = useVideo ? video.videoWidth : still.width;
+      const srcH = useVideo ? video.videoHeight : still.height;
 
       // Part of the source to use (default: the whole image)
       let sx = 0;
@@ -349,7 +353,9 @@
     function updateCaptureButton() {
       if (!captureBtn) return;
       const label = captureBtn.querySelector("span");
-      label.textContent = phase === "live" ? "Take photo" : "Take another";
+      if (phase !== "live") label.textContent = "Take another";
+      else
+        label.textContent = settings.useCamera ? "Take photo" : "Print receipt";
       captureBtn.disabled = phase === "printing" || phase === "dropping";
     }
 
@@ -607,7 +613,7 @@
       };
       const separator = () => center("* ".repeat(17).trim(), 13, p.NORMAL, 26);
 
-      center("P5.JS CREATIVE CODING", 19, p.BOLD, 28);
+      center("P5.JS RECEIPT", 19, p.BOLD, 28);
       center("Receipt Barcode Filter", 12, p.NORMAL, 18);
       center(`${date}  ${time}`, 12, p.NORMAL, 26);
       separator();
@@ -630,7 +636,7 @@
       }
       y += 32;
       separator();
-      center("THANK YOU!", 16, p.BOLD, 34);
+      center("THANK YOU FOR VISITING!", 16, p.BOLD, 34);
 
       // Barcode = the captured frame, drawn with the same block algorithm
       const barcodeX = (W - barcodeW) / 2;
@@ -725,11 +731,41 @@
           p.noLoop();
           p.redraw();
         }
+        updateCaptureButton();
       });
       mirrorChoice = UI.choice(box, ["Mirror", "Normal"], 0, (i) => {
         settings.mirror = i === 0;
         p.redraw();
       });
+
+      // Hidden file input for loading your own photo
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.hidden = true;
+      box.appendChild(input);
+      input.addEventListener("change", () => {
+        const file = input.files[0];
+        input.value = "";
+        if (!file) return;
+        // Don't cut off a print or a drop that is still animating
+        if (phase === "printing" || phase === "dropping") return;
+        const url = URL.createObjectURL(file);
+        p.loadImage(url, (img) => {
+          URL.revokeObjectURL(url);
+          userPhoto = img;
+          // A new photo means photo mode
+          settings.useCamera = false;
+          sourceChoice.setActive(1);
+          stopCamera();
+          message = "";
+          if (phase !== "live") resetToLive();
+          updateCaptureButton();
+          p.noLoop();
+          p.redraw();
+        });
+      });
+      UI.button(box, "Change photo", () => input.click());
 
       infoEl = UI.info(box, "<b>S</b> take photo · <b>M</b> mirror");
 

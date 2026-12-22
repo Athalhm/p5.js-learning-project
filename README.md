@@ -76,14 +76,15 @@ In Photo mode the button reads **Save photo**: it replays the reveal on the phot
 
 A realtime webcam version of the [receipt image processing sketch by vjthlk](https://editor.p5js.org/vjthlk/sketches/fWbxwrifY), itself inspired by @samdape. The image is split into a grid of cells twice as tall as they are wide. Each cell's brightness picks a Unicode block character from `█` (darkest) to `▏`, or a space (lightest). The characters are drawn large enough to overlap, so they join into vertical barcode lines on a grey `#B9BFC8` background.
 
-The camera only turns on while the panel is open. The dashboard preview and the **Photo** source use `assets/receipt.jpg`. If camera access is denied, the filter falls back to that photo.
+The camera only turns on while the panel is open. The dashboard preview and the **Photo** source use `assets/receipt.jpg`. If camera access is denied, the filter falls back to that photo. **Change photo** loads your own image as the Photo source, so the receipt barcode is made from it. The dashboard preview keeps the default photo.
 
 | Control | Effect |
 |---|---|
 | Brightness, Resolution, Spacing | Same three sliders as the original sketch |
 | Camera / Photo | Image source |
+| Change photo | Load your own image (switches to Photo) |
 | Mirror / Normal, or **M** | Flip the camera image like a mirror |
-| **Take photo** (bottom center), or **S** | Freeze the frame and print it as a receipt |
+| **Take photo** / **Print receipt** (bottom center), or **S** | Freeze the frame (or the photo) and print it as a receipt |
 | **Take another** | Tear off the receipt and go back to the live view |
 
 **Photo receipt.** Pressing **Take photo** freezes the current frame. A receipt then feeds out of a printer slot at the top of the screen in 5 steps of 800 ms each, like a real thermal printer. It stops when its barcode is exactly in the middle of the screen. The barcode is the captured frame, drawn with the same block characters. The receipt also shows the date and time and the settings used. Everything on it is drawn in code, so no receipt image is needed.
