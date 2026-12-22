@@ -77,7 +77,12 @@ The camera only turns on while the panel is open. The dashboard preview and the 
 | Brightness, Resolution, Spacing | Same three sliders as the original sketch |
 | Camera / Photo | Image source |
 | Mirror / Normal, or **M** | Flip the camera image like a mirror |
-| Save PNG, or **S** | Save the current frame |
+| **Take photo** (bottom center), or **S** | Freeze the frame and print it as a receipt |
+| **Take another** | Tear off the receipt and go back to the live view |
+
+**Photo receipt.** Pressing **Take photo** freezes the current frame. A receipt then feeds out of a printer slot at the top of the screen in 5 steps of 800 ms each, like a real thermal printer. It stops when its barcode is exactly in the middle of the screen. The barcode is the captured frame, drawn with the same block characters. The receipt also shows the date and time and the settings used. Everything on it is drawn in code, so no receipt image is needed.
+
+When printing finishes, the receipt is saved as `receipt-barcode.png` (the receipt on a light grey background) and stays on screen. Press **S** to save it again. **Take another** drops the receipt quickly, as if it were torn off the printer, and returns to the live view. It does not take a new photo until you press **Take photo** again. Leaving the panel cancels a print in progress.
 
 Two differences from the original code:
 

@@ -187,6 +187,50 @@ canvas { display: block; }
   line-height: 1.5;
 }
 
+/* ================= Receipt capture button ================= */
+.capture-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 2rem;
+  z-index: 6;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1.8rem;
+  border: none;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font: 600 1rem system-ui, sans-serif;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.2s ease, background 0.2s ease;
+}
+.capture-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.panel[data-state="focused"] .capture-btn {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0.5s, 0s, 0s;
+}
+.capture-btn:hover { transform: translateX(-50%) scale(1.05); }
+.capture-btn:disabled {
+  background: #d6d6d6;
+  color: #666;
+  cursor: default;
+  transform: translateX(-50%);
+}
+
 /* ================= Back buttons ================= */
 .back {
   position: fixed;
