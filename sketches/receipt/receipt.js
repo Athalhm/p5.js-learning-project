@@ -146,13 +146,22 @@
       let areaW;
       let areaH;
 
-      const mobile = window.DASHBOARD.isMobile();
+      const { isMobile, isStacked } = window.DASHBOARD;
+      const stacked = isStacked();
+      const landscape = isMobile() && !stacked;
       if (focused) {
         // FIT: the whole image is visible. Leave ±400px on the left and right
         // so it doesn't cover the title & control card.
-        // Mobile: full width, with room for the title on top and the buttons below.
-        const boxW = mobile ? p.width * 0.94 : Math.max(p.width * 0.5, p.width - 800);
-        const boxH = mobile ? Math.max(p.height * 0.4, p.height - 240) : p.height * 0.92;
+        // Portrait phone: full width, with room for the title on top and the buttons below.
+        // Landscape phone: room for the title (left) and the button column (right).
+        let boxW = Math.max(p.width * 0.5, p.width - 800);
+        let boxH = p.height * 0.92;
+        if (stacked) {
+          boxW = p.width * 0.94;
+          boxH = Math.max(p.height * 0.4, p.height - 240);
+        } else if (landscape) {
+          boxW = Math.max(p.width * 0.4, p.width - 2 * 200);
+        }
         const scale = Math.min(boxW / srcW, boxH / srcH);
         areaW = srcW * scale;
         areaH = srcH * scale;
@@ -160,8 +169,8 @@
         // COVER: the small panel (±1/3 of the screen, a bit wider for the hover effect)
         // is filled completely, cropping the middle of the photo.
         // Mobile: the panels are stacked, so it is a full-width band instead.
-        areaW = mobile ? p.width : p.width * 0.4;
-        areaH = mobile ? p.height * 0.4 : p.height;
+        areaW = stacked ? p.width : p.width * 0.4;
+        areaH = stacked ? p.height * 0.4 : p.height;
         const panelAspect = areaW / areaH;
         if (srcW / srcH > panelAspect) {
           sw = srcH * panelAspect;

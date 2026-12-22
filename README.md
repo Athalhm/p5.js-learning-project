@@ -33,10 +33,11 @@ Then open the address it prints, for example `http://localhost:3000`.
 
 ### On a phone
 
-- On narrow screens (up to 768 px wide) the three panels are stacked top to bottom. Tap one to open it.
+- Held upright, the three panels are stacked top to bottom. Tap one to open it.
 - The controls are hidden in a bottom sheet: tap the round settings button in the bottom left to open or close it.
 - The back button sits in the top right.
-- While the camera is on, a round flip button to the right of **Take photo** switches between the front and back camera. The choice is shared by all three panels; the front camera is mirrored like a selfie, the back camera is not.
+- Turn the phone sideways for the landscape layout: the panels sit side by side, the buttons move to a column on the right and Settings opens from the left.
+- While the camera is on, a round flip button next to **Take photo** switches between the front and back camera. The choice is shared by all three panels; the front camera is mirrored like a selfie, the back camera is not.
 - The receipt prints in 4 steps and keeps hanging from the printer at the top of the screen.
 - The camera only works over **HTTPS** (or `localhost`). Opening the page on a phone through a local network address such as `http://192.168.x.x:3000` falls back to the photo. Open the live demo (HTTPS) on the phone instead: https://p5js-learning-project.vercel.app/
 - Saved PNGs go to the phone's downloads. On iPhone, Safari may show a download or preview prompt first.

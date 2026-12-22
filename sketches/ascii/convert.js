@@ -35,12 +35,17 @@
 
     // Image box: in overview only ~1/3 of the screen is visible in the panel.
     // When focused, leave room for the title, the control card and the capture button.
-    // Mobile: panels are stacked, so the visible part is a full-width band instead.
+    // Portrait phone: panels are stacked, so the visible part is a full-width band instead.
+    // Landscape phone: title top left, buttons in a column on the right.
+    const { isMobile, isStacked } = window.DASHBOARD;
     let boxW;
     let boxH;
-    if (window.DASHBOARD.isMobile()) {
+    if (isStacked()) {
       boxW = focused ? w * 0.94 : w * 0.9;
       boxH = focused ? Math.max(h * 0.4, h - 220) : (h / 3) * 0.8;
+    } else if (isMobile() && focused) {
+      boxW = Math.max(w * 0.4, w - 2 * 200);
+      boxH = h - 40;
     } else {
       boxW = focused ? Math.max(w * 0.5, w - 680) : (w / 3) * 0.88;
       boxH = focused ? Math.max(h * 0.5, h - 220) : h * 0.8;

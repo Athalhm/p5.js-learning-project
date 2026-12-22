@@ -14,13 +14,14 @@ window.CRT = window.CRT || {};
     const { t, channel, message } = info;
     const w = osd.width;
     const h = osd.height;
-    // Mobile (narrow, stacked layout): smaller text, kept clear of the title on
-    // top and of the buttons at the bottom
+    // Phones: smaller text. Portrait keeps it clear of the title on top and of the
+    // buttons at the bottom; landscape keeps it left of the button column on the right.
     const mobile = window.DASHBOARD.isMobile();
+    const stacked = window.DASHBOARD.isStacked();
     const size = mobile ? Math.max(13, Math.min(h * 0.035, w * 0.04)) : Math.max(16, h * 0.035);
     const margin = size * 1.6;
-    const top = mobile ? 100 : margin;
-    const bottom = mobile ? h - 90 : h - margin;
+    const top = stacked ? 100 : margin;
+    const bottom = stacked ? h - 90 : h - margin;
 
     osd.clear();
     osd.textFont("monospace");
@@ -29,7 +30,7 @@ window.CRT = window.CRT || {};
     osd.fill(150, 255, 175);
 
     // All OSD text sits on the right, because the left holds the title & control card
-    const right = w - margin * 2.2;
+    const right = mobile && !stacked ? w - 100 : w - margin * 2.2;
     osd.textAlign(p.RIGHT, p.TOP);
     osd.text("▶ PLAY", right, top);
     osd.text(channel, right, top + size * 1.4);

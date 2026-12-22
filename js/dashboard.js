@@ -16,8 +16,11 @@ const backRight = document.querySelector(".back-right");
 
 let focusedId = null;
 
-// Phone-sized screens: panels stack vertically and the controls become a bottom sheet
-const mobileQuery = window.matchMedia("(max-width: 768px)");
+// Phone layouts (same media queries as style.css):
+// - portrait: panels stack vertically, the controls become a bottom sheet
+// - landscape: panels stay side by side, the controls become a side sheet
+const stackedQuery = window.matchMedia("(max-width: 768px) and (orientation: portrait)");
+const landscapeQuery = window.matchMedia("(max-height: 500px) and (orientation: landscape)");
 
 // Sketches can read which panel is open (e.g. for keyboard shortcuts)
 // and whether the mobile layout is active
@@ -25,8 +28,13 @@ window.DASHBOARD = {
   get focused() {
     return focusedId;
   },
+  /** Any phone layout (touch controls: sheet, round buttons, one back button). */
   isMobile() {
-    return mobileQuery.matches;
+    return stackedQuery.matches || landscapeQuery.matches;
+  },
+  /** Portrait phone: the panels are stacked, each overview band is full width × 1/3 height. */
+  isStacked() {
+    return stackedQuery.matches;
   },
 };
 
@@ -67,7 +75,7 @@ function updateBackButtons() {
   backLeft.hidden = left.length === 0;
   backRight.hidden = right.length === 0;
   // Mobile: one back button in the top right is enough (both go to the overview)
-  if (mobileQuery.matches && !backLeft.hidden) backRight.hidden = true;
+  if (window.DASHBOARD.isMobile() && !backLeft.hidden) backRight.hidden = true;
   backLeft.querySelector(".back-text").textContent = left.join(" · ");
   backRight.querySelector(".back-text").textContent = right.join(" · ");
   backLeft.setAttribute("aria-label", `Back to all pieces (${left.join(", ")})`);
@@ -108,11 +116,13 @@ for (const panel of panels) {
   panel.appendChild(toggle);
 }
 
-// Switching between desktop and mobile layout (e.g. rotating a tablet)
-mobileQuery.addEventListener("change", () => {
-  closeSheets();
-  updateBackButtons();
-});
+// Switching layout (e.g. rotating the phone)
+for (const query of [stackedQuery, landscapeQuery]) {
+  query.addEventListener("change", () => {
+    closeSheets();
+    updateBackButtons();
+  });
+}
 
 for (const panel of panels) {
   panel.querySelector(".panel-hit").addEventListener("click", () => setFocus(panel.dataset.id));

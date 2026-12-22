@@ -282,26 +282,14 @@ canvas { display: block; }
 .sheet-toggle,
 .flip-btn { display: none; }
 
-/* ================= Mobile layout =================
-   Panels are stacked vertically; the opened panel grows to full height.
-   The control card becomes a bottom sheet opened with the "Settings" button. */
-@media (max-width: 768px) {
-  #app { flex-direction: column; }
+/* ================= Mobile layouts =================
+   Two phone layouts (same queries as DASHBOARD.isMobile / isStacked in js/dashboard.js):
+   - portrait: panels stacked vertically, controls in a bottom sheet, buttons in a row at the bottom
+   - landscape: panels side by side, controls in a side sheet, buttons in a column on the right
+   Both open the controls with the round "Settings" button. */
 
-  .panel {
-    border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  .panel:last-child { border-bottom: 0; }
-  .panel[data-state="hidden"] { border-bottom: 0; }
-
-  /* Full-screen canvas, now centered vertically in each band */
-  .stage {
-    top: 50%;
-    left: 0;
-    transform: translateY(-50%);
-  }
-
+/* ---------- Shared by both phone layouts ---------- */
+@media (max-width: 768px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
   .panel-hit {
     padding: 1.25rem;
     background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent 70%);
@@ -314,36 +302,26 @@ canvas { display: block; }
   .panel-head p { font-size: 0.7rem; }
   .panel-head h1 { font-size: 1.8rem; }
 
-  /* Control card -> bottom sheet */
+  /* Control card -> sheet (slides in from the bottom or the left, see below) */
   .controls {
-    left: 0;
-    right: 0;
-    bottom: 0;
     z-index: 20;
-    width: auto;
-    max-height: 60svh;
     overflow-y: auto;
     padding: 1.1rem 1.25rem 1.5rem;
-    border-width: 1px 0 0;
-    border-radius: 16px 16px 0 0;
     background: rgba(0, 0, 0, 0.8);
-    transform: translateY(100%);
     transition: opacity 500ms, transform 300ms ease;
   }
   /* opacity fades in after the panel opens; the slide itself has no delay */
   .panel[data-state="focused"] .controls { pointer-events: none; transition-delay: 500ms, 0s; }
   .panel[data-state="focused"] .controls.sheet-open {
-    transform: translateY(0);
+    transform: none;
     pointer-events: auto;
   }
   .ctl-btn { padding: 0.45rem 0.8rem; }
 
-  /* Round icon buttons on both sides of the capture button:
-     settings (bottom left) and flip camera (bottom right) */
+  /* Round icon buttons: settings and flip camera */
   .sheet-toggle,
   .flip-btn {
     position: absolute;
-    bottom: 1.4rem;
     z-index: 21;
     display: inline-flex;
     align-items: center;
@@ -362,8 +340,6 @@ canvas { display: block; }
     pointer-events: none;
     transition: opacity 0.4s ease, bottom 300ms ease;
   }
-  .sheet-toggle { left: 1rem; }
-  .flip-btn { right: 1rem; }
   .sheet-toggle span { display: none; }
   .sheet-toggle svg,
   .flip-btn svg {
@@ -385,34 +361,24 @@ canvas { display: block; }
   .flip-btn[hidden] { display: none; }
   /* Half a turn on every tap, like the switch button of a phone camera */
   .flip-btn.spin svg { animation: flip-spin 450ms ease; }
-  /* While the sheet is open: the toggle sits on top of it, the capture button hides */
   .panel.has-sheet-open .sheet-toggle {
     background: #fff;
     color: #111;
-    bottom: calc(var(--sheet-h, 60svh) + 0.75rem);
-    transition-delay: 0s;
-  }
-  .panel[data-state="focused"].has-sheet-open .capture-btn,
-  .panel[data-state="focused"].has-sheet-open .flip-btn {
-    opacity: 0;
-    pointer-events: none;
     transition-delay: 0s;
   }
 
   .capture-btn {
-    bottom: 1.25rem;
     padding: 0.8rem 1.4rem;
     font-size: 0.95rem;
   }
 
-  /* Back button: one, in the top right, pointing up to the stacked panels */
+  /* Back button: one, in the top right */
   .back {
     top: 1.25rem;
     transform: none;
   }
   .back-left,
   .back-right { left: auto; right: 1.25rem; }
-  .back .chev { transform: rotate(90deg); }
   .back-text { display: none; }
 
   /* Receipt: the title fades out while a receipt hangs from the printer */
@@ -420,6 +386,102 @@ canvas { display: block; }
     opacity: 0;
     transition-delay: 0s;
   }
+}
+
+/* ---------- Portrait phone: stacked panels, bottom sheet ---------- */
+@media (max-width: 768px) and (orientation: portrait) {
+  #app { flex-direction: column; }
+
+  .panel {
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .panel:last-child { border-bottom: 0; }
+  .panel[data-state="hidden"] { border-bottom: 0; }
+
+  /* Full-screen canvas, now centered vertically in each band */
+  .stage {
+    top: 50%;
+    left: 0;
+    transform: translateY(-50%);
+  }
+
+  /* Bottom sheet */
+  .controls {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 60svh;
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    transform: translateY(100%);
+  }
+
+  /* Buttons in a row at the bottom: settings (left), capture (center), flip (right) */
+  .sheet-toggle,
+  .flip-btn { bottom: 1.4rem; }
+  .sheet-toggle { left: 1rem; }
+  .flip-btn { right: 1rem; }
+  .capture-btn { bottom: 1.25rem; }
+
+  /* While the sheet is open: the toggle sits on top of it, the other buttons hide */
+  .panel.has-sheet-open .sheet-toggle { bottom: calc(var(--sheet-h, 60svh) + 0.75rem); }
+  .panel[data-state="focused"].has-sheet-open .capture-btn,
+  .panel[data-state="focused"].has-sheet-open .flip-btn {
+    opacity: 0;
+    pointer-events: none;
+    transition-delay: 0s;
+  }
+
+  /* the other panels are above/below -> the chevron points up or down */
+  .back .chev { transform: rotate(90deg); }
+}
+
+/* ---------- Landscape phone: side-by-side panels, side sheet, button column ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  .panel-hit { padding: 1rem; }
+  .panel-hit h2 { font-size: 1.3rem; white-space: normal; }
+  .panel-hit p { font-size: 0.8rem; white-space: normal; }
+
+  .panel-head { top: 1rem; left: 1rem; }
+  .panel-head p { font-size: 0.65rem; }
+  .panel-head h1 { font-size: 1.3rem; }
+
+  .back { top: 1rem; }
+  .back-left,
+  .back-right { right: 1rem; }
+
+  /* Side sheet from the left */
+  .controls {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(300px, 45vw);
+    max-height: none;
+    border-width: 0 1px 0 0;
+    border-radius: 0 16px 16px 0;
+    transform: translateX(-100%);
+  }
+
+  /* Button column on the right: flip (top), capture (middle), settings (bottom) */
+  .capture-btn {
+    left: auto;
+    right: 1rem;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+  .capture-btn:hover { transform: translateY(-50%) scale(1.05); }
+  .capture-btn:disabled { transform: translateY(-50%); }
+  .sheet-toggle,
+  .flip-btn {
+    right: 1rem;
+    left: auto;
+    bottom: auto;
+  }
+  .flip-btn { top: calc(50% - 4.6rem); }
+  .sheet-toggle { top: calc(50% + 1.7rem); }
 }
 
 @keyframes flip-spin {

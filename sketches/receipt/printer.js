@@ -18,7 +18,8 @@ window.RECEIPT = window.RECEIPT || {};
   // (on a narrow screen a centred barcode would leave the receipt floating)
   const MOBILE_PRINT_STEPS = 4;
   const MOBILE_TOP = 6; // receipt top, just under the slot
-  const MOBILE_BOTTOM_ROOM = 100; // space for the buttons
+  // space for the buttons: below in portrait, in a side column in landscape
+  const bottomRoom = () => (window.DASHBOARD.isStacked() ? 100 : 16);
 
   /** On-screen scale so the whole receipt fits with the barcode in the center. */
   function receiptScale(p, receipt) {
@@ -29,7 +30,7 @@ window.RECEIPT = window.RECEIPT || {};
       return Math.min(
         1.3,
         (p.width - 32) / receipt.width,
-        (p.height - MOBILE_TOP - MOBILE_BOTTOM_ROOM) / receipt.height,
+        (p.height - MOBILE_TOP - bottomRoom()) / receipt.height,
       );
     }
     // keep room at the bottom for the "Take photo" button

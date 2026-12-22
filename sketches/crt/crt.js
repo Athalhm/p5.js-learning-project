@@ -299,7 +299,7 @@
 
       // In overview the panel is only ~1/3 of the screen, so the object is smaller
       // (mobile: panels are stacked, so the visible part is a full-width band)
-      const band = window.DASHBOARD.isMobile() ? Math.min(w, h / 3) : Math.min(w / 3, h);
+      const band = window.DASHBOARD.isStacked() ? Math.min(w, h / 3) : Math.min(w / 3, h);
       const target = mode === "focused" ? Math.min(w, h) * 0.26 : band * 0.34;
       scale = p.lerp(scale, target, 0.08);
 
