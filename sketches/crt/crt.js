@@ -76,7 +76,7 @@
     let flip; // round front/back camera button (mobile)
 
     p.preload = () => {
-      photo = p.loadImage("assets/photo.jpg");
+      photo = p.loadImage("assets/crt-photo.jpg");
     };
 
     p.setup = () => {

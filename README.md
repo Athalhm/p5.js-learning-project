@@ -66,7 +66,7 @@ A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. V
 | **Take photo** (bottom center), or **S**                  | Capture and save as PNG                 |
 | **Take another**                                          | Go back to the live screen              |
 
-**Sources.** **Camera** shows the webcam full screen, mirrored like a selfie, and only runs while the panel is open. **Photo** shows `assets/photo.jpg` or your own image. If camera access is denied, the panel falls back to the photo. The dashboard preview always shows the spinning object.
+**Sources.** **Camera** shows the webcam full screen, mirrored like a selfie, and only runs while the panel is open. **Photo** shows `assets/crt-photo.jpg` or your own image. If camera access is denied, the panel falls back to the photo. The dashboard preview always shows the spinning object.
 
 **Phosphor filter.** A second filter shader splits the picture into tall cells. Each cell becomes one soft, rounded vertical dash in green phosphor, with brightness following the picture and a glow that bleeds from bright areas, like a lo-fi sci-fi video monitor. The CRT effects still apply on top, with the RGB mask and color fringes toned down.
 
