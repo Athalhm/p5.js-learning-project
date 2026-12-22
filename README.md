@@ -5,7 +5,7 @@ Three creative coding pieces built with [p5.js](https://p5js.org/) and shown in 
 | Piece | What it does |
 |---|---|
 | **Analog CRT** | A spinning 3D object drawn as green phosphor lines, shown through a tube TV (CRT) shader |
-| **ASCII Art** | Turns a photo into text characters |
+| **ASCII Art** | Turns a photo or the live webcam into text characters |
 | **Receipt Barcode** | A live webcam filter that draws the image as thermal receipt-style barcode lines |
 
 Plain HTML, CSS and JavaScript. No build step and no dependencies beyond p5.js, which is included in `libraries/`.
@@ -61,10 +61,16 @@ A torus knot, a wireframe globe or nested cubes spin above a retro grid floor. V
 | Standard / Detailed / Blocks | Character set (`.:-=+*#%@`, 70 characters, or `░▒▓█`) |
 | Mono / Color | White text, or each character in the color of its pixel |
 | Normal / Invert | Swap dark and bright |
-| Change photo | Load your own image |
-| Save PNG (or **S**), Save TXT | Save the result as an image or as plain text |
+| Camera / Photo | Live webcam, or a still photo |
+| Landscape / Portrait | Camera crop: 4:3 or 3:4 |
+| Change photo | Load your own image (switches to Photo) |
+| **Take photo** / **Save photo** (bottom center), or **S** | Capture and save as PNG |
+| **Take another** | Go back to the live camera |
+| Save TXT | Save the result as plain text |
 
-The default photo is `assets/photo.jpg`.
+**Camera.** While the panel is open, the webcam is shown as live ASCII art, mirrored like a selfie. Press **Take photo** to freeze the frame. The rows are then typed out one by one, the same reveal you see when you change the character set. When the reveal finishes, the image is saved as `ascii-art.png`. The result stays on screen. Changing its style replays the reveal without saving again, and **S** saves it again. **Take another** returns to the live camera without taking a new photo.
+
+In Photo mode the button reads **Save photo**: it replays the reveal on the photo and saves when it finishes. If camera access is denied, the panel falls back to the photo. The camera only runs while the panel is open. The default photo is `assets/photo.jpg`.
 
 ### Receipt Barcode (`sketches/receipt.js`)
 
